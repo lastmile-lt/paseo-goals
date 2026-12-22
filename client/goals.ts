@@ -318,18 +318,19 @@ export const PREVIOUS_ROW_ACTION = "row.previous";
 
 let jumpTargets: readonly WorkspaceRefLike[] = [];
 let jumpSlots: readonly WorkspaceRefLike[] = [];
-let jumpCurrent = -1;
+let jumpCurrent: number | null = null;
 let jumpOpen: ((target: WorkspaceRefLike) => void) | null = null;
 type WorkspaceRefLike = import("@getpaseo/plugin/client").WorkspaceRef;
 
 /**
- * The sidebar's rows as shown, top to bottom, the index of the open one (-1 for none), and the
- * rows Cmd+1 to Cmd+9 open, in order.
+ * The sidebar's threads as shown, top to bottom; the open row's place among them; and the threads
+ * Cmd+1 to Cmd+9 open, in order. The place is the open thread's index, or, when the open row is not
+ * one of them (a goal), the number of threads above it less a half; null when no row is open.
  */
 export function setJumpTargets(
   targets: readonly WorkspaceRefLike[],
   open: ((target: WorkspaceRefLike) => void) | null,
-  current = -1,
+  current: number | null = null,
   numbered: readonly WorkspaceRefLike[] = targets,
 ): void {
   jumpTargets = targets;
@@ -343,11 +344,16 @@ export function jumpTo(slot: number): void {
   if (target && jumpOpen) jumpOpen(target);
 }
 
-/** Opens the row `delta` rows below the open one (above it when negative), going round at the ends. */
+/**
+ * Opens the thread `delta` threads below the open row (above it when negative), going round at the
+ * ends. From a goal, the next thread is the first one below it and the previous the last one above.
+ */
 export function stepRow(delta: number): void {
   const count = jumpTargets.length;
   if (!count || !jumpOpen) return;
-  const index =
-    jumpCurrent < 0 ? (delta > 0 ? 0 : count - 1) : (((jumpCurrent + delta) % count) + count) % count;
-  jumpOpen(jumpTargets[index]);
+  let index: number;
+  if (jumpCurrent === null) index = delta > 0 ? 0 : count - 1;
+  else if (Number.isInteger(jumpCurrent)) index = jumpCurrent + delta;
+  else index = delta > 0 ? Math.ceil(jumpCurrent) + delta - 1 : Math.floor(jumpCurrent) + delta + 1;
+  jumpOpen(jumpTargets[((index % count) + count) % count]);
 }

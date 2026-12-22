@@ -191,13 +191,13 @@ export default function contribute(client: PluginClientContext) {
       keywords: ["tomorrow", "wait", "later", "snooze", "defer"],
     }),
   );
-  // Cmd+] and Cmd+[ (Ctrl off macOS) go to the row below or above the open one, goal or task, in the
-  // goals sidebar's order. Like the keys above they apply only while the goals sidebar is shown, in
+  // Cmd+] and Cmd+[ (Ctrl off macOS) go to the thread below or above the open one in the goals
+  // sidebar's order, goals left out. Like the keys above they apply only while the goals sidebar is shown, in
   // place of Paseo's own "Next workspace" and "Previous workspace".
   cleanups.push(
     client.addAction({
       id: NEXT_ROW_ACTION,
-      title: "Go to the next row of the goals sidebar",
+      title: "Go to the next thread of the goals sidebar",
       icon: "ArrowDown",
       context: "global",
       run: () => stepRow(1),
@@ -205,7 +205,7 @@ export default function contribute(client: PluginClientContext) {
     client.addKeybinding({ action: NEXT_ROW_ACTION, combo: "Mod+]", when: { scope: JUMP_SCOPE } }),
     client.addAction({
       id: PREVIOUS_ROW_ACTION,
-      title: "Go to the previous row of the goals sidebar",
+      title: "Go to the previous thread of the goals sidebar",
       icon: "ArrowUp",
       context: "global",
       run: () => stepRow(-1),

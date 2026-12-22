@@ -28,10 +28,12 @@ and their state, so you can see what needs you and move between threads quickly.
 - Sort goals by name, recent activity or creation, or drag goals and tasks into your own order.
   Tasks keep their place instead of moving with activity.
 - Drag a task onto another goal to move it there, with its sub-tasks.
-- A filter shows only the threads that are not running: the ones that wait for you.
+- A filter picks the statuses to show (needs you, to review, running, idle, waiting for
+  tomorrow); all are shown at first. Its funnel icon is crossed out while it hides something.
 - A bar in the margin marks the thread you have open.
-- Keyboard: Cmd+1–9 open the first nine threads, Cmd+] and Cmd+[ open the next and previous row,
-  Cmd+Shift+M marks a thread as waiting for tomorrow (it shows a sunrise icon until the next day).
+- Keyboard: Cmd+1–9 open the first nine threads, Cmd+] and Cmd+[ open the next and previous
+  thread (goals are skipped), Cmd+Shift+M marks a thread as waiting for tomorrow (it shows a
+  sunrise icon until the next day).
 - A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, and archives.
 
 **Threads panel**

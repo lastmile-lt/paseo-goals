@@ -1,4 +1,4 @@
-import type { PluginTheme, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
+import type { PluginTheme, PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 import {
   useActionScope,
   usePaseo,
@@ -61,6 +61,7 @@ import {
   showThreads,
   toggleWaiting,
   WAIT_KEY,
+  type Bucket,
 } from "./goals";
 import {
   CountBadge,
@@ -97,7 +98,7 @@ type LayoutValues = {
   goalSort: GoalSort;
   goalOrder: string[];
   taskOrder: string[];
-  waitingOnly: boolean;
+  hiddenStatuses: string[];
 };
 const EMPTY_LAYOUT: LayoutValues = {
   expanded: [],
@@ -105,7 +106,7 @@ const EMPTY_LAYOUT: LayoutValues = {
   goalSort: "name",
   goalOrder: [],
   taskOrder: [],
-  waitingOnly: false,
+  hiddenStatuses: [],
 };
 
 /** Rows are dragged with a mouse: on a touch screen a vertical drag scrolls the sidebar. */
@@ -117,6 +118,18 @@ const GRAB_POINT = 15;
 /** The most goals, and tasks, a dragged order keeps, so ones archived long ago fall off its end. */
 const MAX_GOAL_ORDER = 200;
 const MAX_TASK_ORDER = 2000;
+
+/** A thread's status for the filter: its wait-for-tomorrow mark first, else its state's group. */
+type ThreadStatus = Bucket | "tomorrow";
+const THREAD_STATUSES: readonly { value: ThreadStatus; title: string; indicator?: WorkspaceIndicator }[] = [
+  { value: "needs", title: "Needs you", indicator: "needs_input" },
+  { value: "review", title: "To review", indicator: "attention" },
+  { value: "running", title: "Running", indicator: "running" },
+  { value: "idle", title: "Idle", indicator: "done" },
+  { value: "tomorrow", title: "Waiting for tomorrow" },
+];
+const statusOf = (item: PluginWorkspaceSnapshot, now: number): ThreadStatus =>
+  isWaiting(item.metadata[WAIT_KEY], now) ? "tomorrow" : bucketOf(item.indicator);
 
 const GOAL_SORTS: readonly { value: GoalSort; title: string }[] = [
   { value: "name", title: "Name" },
@@ -164,7 +177,7 @@ function useLayout() {
     timer.current = setTimeout(persist, 400);
   }, [persist]);
   const flip = useCallback(
-    (field: "expanded" | "collapsed", key: string) =>
+    (field: "expanded" | "collapsed" | "hiddenStatuses", key: string) =>
       change((current) => {
         const list = current[field];
         return { ...current, [field]: list.includes(key) ? list.filter((item) => item !== key) : [...list, key] };
@@ -195,11 +208,7 @@ function useLayout() {
       }),
     [change],
   );
-  const setWaitingOnly = useCallback(
-    (waitingOnly: boolean) => change((current) => ({ ...current, waitingOnly })),
-    [change],
-  );
-  return { values, flip, setGoalSort, setGoalOrder, setTaskOrder, setWaitingOnly };
+  return { values, flip, setGoalSort, setGoalOrder, setTaskOrder };
 }
 
 /**
@@ -743,11 +752,11 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   const { theme } = view;
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menus = useMemo(() => ({ openKey: openMenu, setOpenKey: setOpenMenu }), [openMenu]);
-  const { values, flip, setGoalSort, setGoalOrder, setTaskOrder, setWaitingOnly } = useLayout();
+  const { values, flip, setGoalSort, setGoalOrder, setTaskOrder } = useLayout();
   // Goals start expanded; the layout remembers the ones the user folded.
   const toggleGoal = useCallback<Toggle>((key) => flip("collapsed", `goal:${key}`), [flip]);
   const toggleSection = useCallback<Toggle>((key) => flip("collapsed", key), [flip]);
-  const [chooser, setChooser] = useState<"project" | "sort" | null>(null);
+  const [chooser, setChooser] = useState<"project" | "sort" | "filter" | null>(null);
   const now = useNow();
   const scroll = useRef<DragScroll>({ y: 0, onScroll: null }).current;
   const viewport = useRef<View>(null);
@@ -921,32 +930,30 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     })();
   });
 
-  // The filter that shows only the threads that wait for the user: running ones and ones put off
-  // until tomorrow are hidden, except the one open, and a goal shows while it or a task of it waits.
-  const waitingOnly = values.waitingOnly;
+  // The status filter: threads with a status the user hid are left out, except the one open, and a
+  // goal shows while it or one of its tasks shows.
+  const hiddenStatuses = values.hiddenStatuses;
+  const filtered = hiddenStatuses.length > 0;
   const activeKey = view.active.workspace?.key;
-  const busy = useWorkspaces({
-    where: (item) =>
-      waitingOnly &&
-      isVisible(item) &&
-      (bucketOf(item.indicator) === "running" || isWaiting(item.metadata[WAIT_KEY], now)),
+  const hiddenRefs = useWorkspaces({
+    where: (item) => filtered && isVisible(item) && hiddenStatuses.includes(statusOf(item, now)),
   });
-  const busyKeys = useMemo(() => new Set(busy.map((reference) => reference.key)), [busy]);
+  const hiddenKeys = useMemo(() => new Set(hiddenRefs.map((reference) => reference.key)), [hiddenRefs]);
   const shows = (reference: WorkspaceRef) =>
-    !waitingOnly || !busyKeys.has(reference.key) || reference.key === activeKey;
+    !filtered || !hiddenKeys.has(reference.key) || reference.key === activeKey;
   const shownNodes = (nodes: readonly TaskNode[]): TaskNode[] =>
     nodes.flatMap((node) => {
       const children = shownNodes(node.children);
       return shows(node.reference) || children.length ? [{ reference: node.reference, children }] : [];
     });
-  const shownTrees = waitingOnly
+  const shownTrees = filtered
     ? new Map(goals.map((goal) => [goal.key, shownNodes(tasksOf(goal))]))
     : taskTrees;
   const shownTasksOf = (goal: WorkspaceRef) => shownTrees.get(goal.key) ?? NO_TASK_NODES;
-  const shownGoals = waitingOnly
+  const shownGoals = filtered
     ? goals.filter((goal) => shows(goal) || shownTasksOf(goal).length > 0)
     : goals;
-  const shownOthers = waitingOnly
+  const shownOthers = filtered
     ? others
         .map((group) => ({ ...group, items: group.items.filter(shows) }))
         .filter((group) => group.items.length > 0)
@@ -977,33 +984,33 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     // targetKey identifies the targets.
     [targetKey],
   );
-  // Cmd+] and Cmd+[ step from the open row: the open workspace, or its goal while the goal is folded.
-  const current = order.findIndex(
+  // Cmd+] and Cmd+[ step among the threads, goals left out, from the open row: the open workspace,
+  // or its goal while the goal is folded. From a goal they go to the threads just below or above it.
+  const openRow = order.findIndex(
     (reference) =>
       reference.key === activeKey ||
       (taskTrees.has(reference.key) && !isExpanded(reference) && containsTask(tasksOf(reference), activeKey)),
   );
-  const orderKey = order.map((reference) => reference.key).join(",");
-  const { navigation, layout } = view;
+  const threadKeys = new Set(threads.map((reference) => reference.key));
+  const current =
+    openRow < 0
+      ? null
+      : threadKeys.has(order[openRow].key)
+        ? threads.indexOf(order[openRow])
+        : order.slice(0, openRow).filter((reference) => threadKeys.has(reference.key)).length - 0.5;
+  const threadsKey = threads.map((reference) => reference.key).join(",");
+  const { navigation } = view;
   useEffect(() => {
-    setJumpTargets(
-      order,
-      (target) => {
-        if (!layout.compact && goalIds.has(`${target.hostId}/${target.id}`)) showThreads(target.id);
-        navigation.openWorkspace(target);
-      },
-      current,
-      targets,
-    );
-    // orderKey and targetKey identify the rows.
-  }, [orderKey, targetKey, current, goalIds, layout.compact, navigation]);
+    setJumpTargets(threads, (target) => navigation.openWorkspace(target), current, targets);
+    // threadsKey and targetKey identify the rows.
+  }, [threadsKey, targetKey, current, navigation]);
   useEffect(() => () => setJumpTargets([], null), []);
   useActionScope(JUMP_SCOPE);
   const held = useModifierHeld();
 
   return (
     <RowMenuContext.Provider value={menus}>
-    <DragOffContext.Provider value={waitingOnly}>
+    <DragOffContext.Provider value={filtered}>
     <View ref={viewport} style={{ flex: 1 }}>
     <ScrollView
       style={{ flex: 1 }}
@@ -1027,10 +1034,10 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
         onToggle={() => toggleSection("goals")}
         actions={[
           {
-            icon: "ListFilter",
-            label: waitingOnly ? "Show running threads too" : "Show only threads that are not running",
-            active: waitingOnly,
-            onPress: () => setWaitingOnly(!waitingOnly),
+            icon: filtered ? "FunnelX" : "Funnel",
+            label: filtered ? "Filter threads by status (some statuses hidden)" : "Filter threads by status",
+            active: filtered,
+            onPress: () => setChooser((value) => (value === "filter" ? null : "filter")),
           },
           {
             icon: "ArrowUpDown",
@@ -1044,6 +1051,13 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           },
         ]}
       />
+      {chooser === "filter" ? (
+        <FilterChooser
+          theme={theme}
+          hidden={hiddenStatuses}
+          onToggle={(status) => flip("hiddenStatuses", status)}
+        />
+      ) : null}
       {chooser === "sort" ? (
         <SortChooser
           theme={theme}
@@ -1092,7 +1106,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
               reference={reference}
               view={view}
               tasks={shownTasksOf(reference)}
-              tasksHidden={waitingOnly && tasksOf(reference).length > 0}
+              tasksHidden={filtered && tasksOf(reference).length > 0}
               expanded={isExpanded(reference)}
               onToggle={toggleGoal}
               now={now}
@@ -1108,7 +1122,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           )}
         />
       ) : goals.length ? (
-        <Hint theme={theme}>Every goal's threads are running or wait for tomorrow.</Hint>
+        <Hint theme={theme}>No goal has a thread with a status the filter shows.</Hint>
       ) : (
         <Hint theme={theme}>
           No goals yet. Press + to start one, or run "Make this workspace a goal" from the Command
@@ -1267,7 +1281,46 @@ function SortChooser({
           {option.value === value ? <Icon name="Check" size={14} color={theme.colors.foreground} /> : null}
         </Row>
       ))}
-      {CAN_DRAG ? <Hint theme={theme}>Drag a goal or a task to move it, with the filter off.</Hint> : null}
+      {CAN_DRAG ? <Hint theme={theme}>Drag a goal or a task to move it, while the filter shows every status.</Hint> : null}
+    </Choices>
+  );
+}
+
+/** The statuses the sidebar shows threads with: every one is checked until the user hides some. */
+function FilterChooser({
+  theme,
+  hidden,
+  onToggle,
+}: {
+  theme: PluginTheme;
+  hidden: readonly string[];
+  onToggle(status: ThreadStatus): void;
+}) {
+  const sizes = fontSizes(theme);
+  return (
+    <Choices theme={theme} title="Show threads">
+      {THREAD_STATUSES.map((status) => {
+        const shown = !hidden.includes(status.value);
+        return (
+          <Row
+            key={status.value}
+            theme={theme}
+            accessibilityLabel={`${shown ? "Hide" : "Show"} threads: ${status.title}`}
+            onPress={() => onToggle(status.value)}
+          >
+            {status.indicator ? (
+              <StatusIcon indicator={status.indicator} theme={theme} size={12} />
+            ) : (
+              <Icon name="Sunrise" size={12} color={theme.colors.foreground} />
+            )}
+            <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
+              {status.title}
+            </Text>
+            {shown ? <Icon name="Check" size={14} color={theme.colors.foreground} /> : null}
+          </Row>
+        );
+      })}
+      <Hint theme={theme}>The thread you have open always shows.</Hint>
     </Choices>
   );
 }

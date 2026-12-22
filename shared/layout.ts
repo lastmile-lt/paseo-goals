@@ -25,10 +25,10 @@ export const layoutSettings = defineSettings({
      */
     taskOrder: z.array(z.string()).default([]),
     /**
-     * Shows only the threads that wait for the user: running ones and ones put off until tomorrow
-     * are hidden, except the one open.
+     * Thread statuses the sidebar's filter hides: "needs", "review", "running", "idle" and
+     * "tomorrow" (marked as waiting for tomorrow). Empty shows every status.
      */
-    waitingOnly: z.boolean().default(false),
+    hiddenStatuses: z.array(z.string()).default([]),
   }),
 });
 
