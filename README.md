@@ -32,8 +32,8 @@ and their state, so you can see what needs you and move between threads quickly.
   tomorrow); all are shown at first. Its funnel icon is crossed out while it hides something.
 - A bar in the margin marks the thread you have open.
 - Keyboard: Cmd+1–9 open the first nine threads, Cmd+] and Cmd+[ open the next and previous
-  thread (goals are skipped), Cmd+Shift+M marks a thread as waiting for tomorrow (it shows a
-  sunrise icon until the next day).
+  thread (skipping goals and threads waiting for tomorrow), Cmd+Shift+M marks a thread as waiting
+  for tomorrow (it shows a sunrise icon until the next day).
 - A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, and archives.
 
 **Threads panel**

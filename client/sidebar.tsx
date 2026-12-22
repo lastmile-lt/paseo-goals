@@ -984,26 +984,30 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     // targetKey identifies the targets.
     [targetKey],
   );
-  // Cmd+] and Cmd+[ step among the threads, goals left out, from the open row: the open workspace,
-  // or its goal while the goal is folded. From a goal they go to the threads just below or above it.
+  // Cmd+] and Cmd+[ step among the threads, leaving out goals and threads put off until tomorrow,
+  // from the open row: the open workspace, or its goal while the goal is folded. From a row they
+  // leave out, they go to the threads just below or above it.
+  const waiting = useWorkspaces({ where: (item) => isVisible(item) && isWaiting(item.metadata[WAIT_KEY], now) });
+  const waitingKeys = useMemo(() => new Set(waiting.map((reference) => reference.key)), [waiting]);
+  const steps = threads.filter((reference) => !waitingKeys.has(reference.key));
   const openRow = order.findIndex(
     (reference) =>
       reference.key === activeKey ||
       (taskTrees.has(reference.key) && !isExpanded(reference) && containsTask(tasksOf(reference), activeKey)),
   );
-  const threadKeys = new Set(threads.map((reference) => reference.key));
+  const stepKeys = new Set(steps.map((reference) => reference.key));
   const current =
     openRow < 0
       ? null
-      : threadKeys.has(order[openRow].key)
-        ? threads.indexOf(order[openRow])
-        : order.slice(0, openRow).filter((reference) => threadKeys.has(reference.key)).length - 0.5;
-  const threadsKey = threads.map((reference) => reference.key).join(",");
+      : stepKeys.has(order[openRow].key)
+        ? steps.indexOf(order[openRow])
+        : order.slice(0, openRow).filter((reference) => stepKeys.has(reference.key)).length - 0.5;
+  const stepsKey = steps.map((reference) => reference.key).join(",");
   const { navigation } = view;
   useEffect(() => {
-    setJumpTargets(threads, (target) => navigation.openWorkspace(target), current, targets);
-    // threadsKey and targetKey identify the rows.
-  }, [threadsKey, targetKey, current, navigation]);
+    setJumpTargets(steps, (target) => navigation.openWorkspace(target), current, targets);
+    // stepsKey and targetKey identify the rows.
+  }, [stepsKey, targetKey, current, navigation]);
   useEffect(() => () => setJumpTargets([], null), []);
   useActionScope(JUMP_SCOPE);
   const held = useModifierHeld();
