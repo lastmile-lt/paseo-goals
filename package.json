@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "description": "Paseo plugin that organizes agent workspaces by goal.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/lastmile-lt/paseo-goals.git"

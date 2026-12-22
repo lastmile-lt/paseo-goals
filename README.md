@@ -86,3 +86,7 @@ paseo plugin install "$PWD"
 
 After each change, run `npm run typecheck` and `paseo plugin reload goals`. `AGENTS.md` has the
 rules for coding agents, including the check for private information before each commit.
+
+## License
+
+[MIT](LICENSE)
