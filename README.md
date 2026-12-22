@@ -1,0 +1,88 @@
+# Goals for Paseo
+
+A [Paseo](https://paseo.sh) plugin that organizes your agents' workspaces by the goal they work
+toward, such as "Speed up the test suite", instead of by project.
+
+## Why
+
+With many agents running at once, the project list stops telling you what each workspace is for.
+Goals gives each piece of work a home: a goal's main chat leads it and hands work to task
+workspaces, each with its own agent and git worktree. The sidebar shows every goal with its tasks
+and their state, so you can see what needs you and move between threads quickly.
+
+## Features
+
+**Goals and tasks**
+
+- A goal is a workspace marked as the goal's main chat. Its agent delegates: for each request
+  that needs work it calls `create_goal_task`, which starts a new git worktree workspace in the
+  goal with its own agent, on the same provider, model and permission mode.
+- Task agents know which goal and task they work on. They can read the goal's context and its
+  other tasks (`read_goal_context`), ask the main chat a question (`ask_goal_lead`) and save a
+  link to a key document, such as a design doc, an issue or a PR (`save_goal_link`).
+- Workspaces an agent creates from a goal's workspace join the goal automatically.
+
+**Goals sidebar view**
+
+- Lists goals with their tasks and sub-tasks, and the workspaces in no goal by project.
+- Sort goals by name, recent activity or creation, or drag goals and tasks into your own order.
+  Tasks keep their place instead of moving with activity.
+- Drag a task onto another goal to move it there, with its sub-tasks.
+- A filter shows only the threads that are not running: the ones that wait for you.
+- A bar in the margin marks the thread you have open.
+- Keyboard: Cmd+1–9 open the first nine threads, Cmd+] and Cmd+[ open the next and previous row,
+  Cmd+Shift+M marks a thread as waiting for tomorrow (it shows a sunrise icon until the next day).
+- A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, and archives.
+
+**Threads panel**
+
+- Shows a goal's tasks by state (needs you, to review, running, idle) with search.
+- Shows the goal's context: links to its key documents as small cards that open in the browser.
+- Renames the goal and moves a workspace to another goal.
+
+**Elsewhere in Paseo**
+
+- A Goal field on the New workspace screen starts a goal or adds the workspace to one.
+- `/set-goal [goal name | new | none]` and Command Center items add a workspace to a goal, make it
+  a goal or take it out.
+
+`OVERVIEW.md` describes every capability in detail.
+
+## Install
+
+Requires Paseo 0.21.6 or later, with plugins enabled on the daemon (Settings > Plugins).
+
+```bash
+paseo plugin add git:lastmile-lt/paseo-goals
+```
+
+Then choose **Goals** in Settings > Sidebar > Sidebar view.
+
+## Data and access
+
+- Goal membership, goal names, the wait-for-tomorrow mark and the goal context (at most 40 links)
+  are stored in workspace metadata (`goals.*`) on your daemon.
+- Sidebar folds, sort, dragged order and the filter are stored on your device.
+- Goal agents get the goal's name, their task's title and the goal context in their
+  instructions, so these go to the model provider the agent uses, like any prompt.
+- The plugin makes no network requests of its own and sends nothing outside Paseo.
+
+## Limits
+
+- Goals and their tasks live on one host; a task cannot move to a goal on another host.
+- Dragging rows works with a mouse in the desktop app and in a browser; on a phone a drag scrolls.
+- Moving a task to another goal does not restart its agents: they learn of the new goal when
+  their session next opens.
+
+## Development
+
+```bash
+git clone https://github.com/lastmile-lt/paseo-goals.git
+cd paseo-goals
+npm install
+npm run typecheck
+paseo plugin install "$PWD"
+```
+
+After each change, run `npm run typecheck` and `paseo plugin reload goals`. `AGENTS.md` has the
+rules for coding agents, including the check for private information before each commit.

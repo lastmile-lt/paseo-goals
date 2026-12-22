@@ -1,0 +1,3 @@
+node_modules/
+# Private words the check in scripts/check-private.mjs looks for; never committed.
+.private-terms

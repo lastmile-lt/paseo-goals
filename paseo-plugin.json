@@ -1,0 +1,9 @@
+{
+  "id": "goals",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.21.6"
+  },
+  "name": "Goals",
+  "description": "Groups workspaces by the goal they work on, with a Threads panel for each goal."
+}

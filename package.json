@@ -1,0 +1,36 @@
+{
+  "name": "paseo-goals",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Paseo plugin that organizes agent workspaces by goal.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lastmile-lt/paseo-goals.git"
+  },
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "OVERVIEW.*.md",
+    "index.client.ts",
+    "index.client.tsx",
+    "index.server.ts",
+    "index.server.tsx",
+    "client/",
+    "server/",
+    "shared/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check:private": "node scripts/check-private.mjs"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.21.6",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^20.9.0",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}
