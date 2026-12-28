@@ -6,6 +6,7 @@ import {
   leadInstructions,
   taskInstructions,
 } from "./server/goal-agents";
+import { nameThreads } from "./server/thread-names";
 
 export default function contribute(server: PluginServerContext) {
   // A goal's main chat leads the goal; its tasks know the goal and can reach the lead.
@@ -31,5 +32,5 @@ export default function contribute(server: PluginServerContext) {
         : {}),
     };
   });
-  return () => {};
+  return nameThreads(server);
 }

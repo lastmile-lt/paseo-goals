@@ -110,7 +110,9 @@ export const createGoalTask = defineAgentTool({
   description:
     "Start a task of this goal: a new git worktree workspace with its own agent, which does the work. Returns the task's workspace and agent ids.",
   input: z.object({
-    title: z.string().min(1).max(80).describe("Short task title, shown in the goal's list of threads"),
+    title: z.string().min(1).max(80).describe(
+        'The task\'s topic in 2 to 5 words, without a leading verb or issue number, such as "Flaky login test"; shown in the goal\'s list of threads',
+      ),
     prompt: z
       .string()
       .min(1)

@@ -21,6 +21,9 @@ and their state, so you can see what needs you and move between threads quickly.
   other tasks (`read_goal_context`), ask the main chat a question (`ask_goal_lead`) and save a
   link to a key document, such as a design doc, an issue or a PR (`save_goal_link`).
 - Workspaces an agent creates from a goal's workspace join the goal automatically.
+- A new thread, in a goal or not, gets a short topic name when its agent finishes the first
+  answer: "is ABC-123 still relevant?" becomes "Slow invoice exports". A name you or an agent
+  gave it stays.
 
 **Goals sidebar view**
 
@@ -67,12 +70,17 @@ Then choose **Goals** in Settings > Sidebar > Sidebar view.
 - Sidebar folds, sort, dragged order and the filter are stored on your device.
 - Goal agents get the goal's name, their task's title and the goal context in their
   instructions, so these go to the model provider the agent uses, like any prompt.
-- The plugin makes no network requests of its own and sends nothing outside Paseo.
+- To name a new thread, a hidden helper agent gets the start of its first message and first answer
+  (at most 10,000 characters). It runs on the thread's own provider, on its small model (such as
+  Haiku) when it has one, and is archived afterwards.
+- The plugin makes no network requests of its own; only the agents talk to their model provider.
 
 ## Limits
 
 - Goals and their tasks live on one host; a task cannot move to a goal on another host.
 - Dragging rows works with a mouse in the desktop app and in a browser; on a phone a drag scrolls.
+- Only threads created while the plugin runs get a topic name, once. A name typed in the first
+  seconds, before Paseo's own automatic name appears, can be replaced.
 - Moving a task to another goal does not restart its agents: they learn of the new goal when
   their session next opens.
 
