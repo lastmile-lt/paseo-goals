@@ -49,7 +49,9 @@ import {
   displayName,
   goalIdOf,
   goalName,
+  indicatorOf,
   isHome,
+  isMarkedUnread,
   isTaskOf,
   isWaiting,
   isVisible,
@@ -58,6 +60,7 @@ import {
   renameGoal,
   setJumpTargets,
   setPendingIntent,
+  setUnread,
   showThreads,
   toggleWaiting,
   WAIT_KEY,
@@ -129,7 +132,11 @@ const THREAD_STATUSES: readonly { value: ThreadStatus; title: string; indicator?
   { value: "tomorrow", title: "Waiting for tomorrow" },
 ];
 const statusOf = (item: PluginWorkspaceSnapshot, now: number): ThreadStatus =>
-  isWaiting(item.metadata[WAIT_KEY], now) ? "tomorrow" : bucketOf(item.indicator);
+  isWaiting(item.metadata[WAIT_KEY], now) ? "tomorrow" : bucketOf(indicatorOf(item));
+
+/** Takes the unread mark off a thread being opened. If it fails the mark stays, and the next opening tries again. */
+const markRead = (paseo: ReturnType<typeof usePaseo>, reference: WorkspaceRef) =>
+  void setUnread(paseo, reference, false).catch(() => {});
 
 const GOAL_SORTS: readonly { value: GoalSort; title: string }[] = [
   { value: "name", title: "Name" },
@@ -956,6 +963,16 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   const hiddenStatuses = values.hiddenStatuses;
   const filtered = hiddenStatuses.length > 0;
   const activeKey = view.active.workspace?.key;
+  // Opening a thread marked as unread, by a press, a key or a link, marks it as read. One marked while
+  // it is open keeps the mark until it is opened again.
+  const openedKey = useRef(activeKey);
+  const activeMarked = useWorkspace(view.active.workspace ?? "", isMarkedUnread) ?? false;
+  useEffect(() => {
+    if (openedKey.current === activeKey) return;
+    openedKey.current = activeKey;
+    if (activeMarked && view.active.workspace) markRead(paseo, view.active.workspace);
+    // Only a change of the open thread counts, not a change of its mark.
+  }, [activeKey]);
   const hiddenRefs = useWorkspaces({
     where: (item) => filtered && isVisible(item) && hiddenStatuses.includes(statusOf(item, now)),
   });
@@ -1416,13 +1433,14 @@ function GoalRow({
   const goal = useWorkspace(reference, (item) => ({
     name: goalName(item),
     project: item.project as ProjectRef | null,
-    indicator: item.indicator,
+    indicator: indicatorOf(item),
+    markedUnread: isMarkedUnread(item),
     waitUntil: item.metadata[WAIT_KEY],
   }));
   const states = useWorkspaces({
     where: (item) =>
       item.ref.key === reference.key || isTaskOf(item, reference.hostId, reference.id),
-    groupBy: (item) => item.indicator,
+    groupBy: indicatorOf,
   });
   const count = (indicator: string) => states.find((group) => group.key === indicator)?.items.length ?? 0;
   const needsInput = count("needs_input") + count("failed");
@@ -1461,6 +1479,7 @@ function GoalRow({
             accessibilityLabel={`Open goal ${goal.name}. Long press to rename.`}
             onPress={() => {
               menu.close();
+              if (goal.markedUnread) markRead(paseo, reference);
               if (!view.layout.compact) showThreads(reference.id);
               view.navigation.openWorkspace(reference);
             }}
@@ -1746,7 +1765,8 @@ function WorkspaceRow({
   const [renaming, setRenaming] = useState(false);
   const workspace = useWorkspace(reference, (item) => ({
     name: displayName(item),
-    indicator: item.indicator,
+    indicator: indicatorOf(item),
+    markedUnread: isMarkedUnread(item),
     time: activityTime(item),
     waitUntil: item.metadata[WAIT_KEY],
   }));
@@ -1781,6 +1801,7 @@ function WorkspaceRow({
             accessibilityLabel={`Open ${subtask ? "sub-task " : ""}${workspace.name}`}
             onPress={() => {
               menu.close();
+              if (workspace.markedUnread) markRead(paseo, reference);
               view.navigation.openWorkspace(reference);
             }}
             keepHover={menu.overButton}
@@ -1922,6 +1943,9 @@ function RowMenu({
     });
   };
   const waiting = isWaiting(waitUntil, Date.now());
+  // Only an idle thread can be marked: any other state shows in place of the mark.
+  const idle = useWorkspace(reference, (item) => bucketOf(item.indicator) === "idle");
+  const markedUnread = useWorkspace(reference, isMarkedUnread) ?? false;
   return (
     <View style={{ paddingLeft: indent, paddingRight: 4 }}>
       <Choices theme={theme} title={choosingGoal ? "Add to which goal?" : undefined}>
@@ -1953,6 +1977,14 @@ function RowMenu({
               label={waiting ? "Stop waiting" : "Wait for tomorrow"}
               onPress={() => run(() => toggleWaiting(paseo, reference, waitUntil))}
             />
+            {idle ? (
+              <MenuItem
+                theme={theme}
+                icon={markedUnread ? "MailOpen" : "Mail"}
+                label={markedUnread ? "Mark as read" : "Mark as unread"}
+                onPress={() => run(() => setUnread(paseo, reference, !markedUnread))}
+              />
+            ) : null}
             <MenuItem
               theme={theme}
               icon="Archive"

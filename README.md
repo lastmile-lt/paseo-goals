@@ -37,7 +37,8 @@ and their state, so you can see what needs you and move between threads quickly.
 - Keyboard: Cmd+1–9 open the first nine threads, Cmd+] and Cmd+[ open the next and previous
   thread (skipping goals and threads waiting for tomorrow), Cmd+Shift+M marks a thread as waiting
   for tomorrow (it shows a sunrise icon until the next day).
-- A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, and archives.
+- A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, marks as unread, and
+  archives.
 
 **Threads panel**
 

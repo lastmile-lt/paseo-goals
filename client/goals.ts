@@ -4,8 +4,8 @@ import type { PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plug
 // A goal is a workspace marked as the goal's main workspace (its lead chat). Workspaces that work
 // on the goal store the main workspace's id. Both live in workspace metadata on the daemon, so
 // every device sees the same goals.
-export { GOAL_KEY, HOME_KEY, NAME_KEY, SINCE_KEY, WAIT_KEY, membership } from "../shared/metadata";
-import { GOAL_KEY, HOME_KEY, NAME_KEY, SINCE_KEY, WAIT_KEY, membership } from "../shared/metadata";
+export { GOAL_KEY, HOME_KEY, NAME_KEY, SINCE_KEY, UNREAD_KEY, WAIT_KEY, membership } from "../shared/metadata";
+import { GOAL_KEY, HOME_KEY, NAME_KEY, SINCE_KEY, UNREAD_KEY, WAIT_KEY, membership } from "../shared/metadata";
 
 type Snapshot = Pick<PluginWorkspaceSnapshot, "id" | "metadata">;
 
@@ -92,6 +92,20 @@ export function bucketOf(indicator: WorkspaceIndicator): Bucket {
   if (indicator === "attention") return "review";
   if (indicator === "running" || indicator === "waiting") return "running";
   return "idle";
+}
+
+/** Whether the user marked the thread as unread from its menu. */
+export function isMarkedUnread(workspace: Pick<PluginWorkspaceSnapshot, "metadata">): boolean {
+  return workspace.metadata[UNREAD_KEY] === true;
+}
+
+/** The state to show for a thread: Paseo's own, except that an idle one marked as unread is unread. */
+export function indicatorOf(
+  workspace: Pick<PluginWorkspaceSnapshot, "indicator" | "metadata">,
+): WorkspaceIndicator {
+  return isMarkedUnread(workspace) && bucketOf(workspace.indicator) === "idle"
+    ? "attention"
+    : workspace.indicator;
 }
 
 export function relativeTime(epochMs: number, now: number): string {
@@ -246,6 +260,14 @@ export async function toggleWaiting(paseo: Paseo, target: string | WorkspaceRefL
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const waitUntil = isWaiting(current, now.getTime()) ? null : localDay(tomorrow);
   await paseo.workspaces.ref(target).setMetadata({ [WAIT_KEY]: waitUntil });
+}
+
+/**
+ * Marks a thread as unread, or as read again. The mark is the plugin's own: Paseo 0.22.4 has no call
+ * for plugins that sets its unread state.
+ */
+export async function setUnread(paseo: Paseo, target: string | WorkspaceRefLike, unread: boolean): Promise<void> {
+  await paseo.workspaces.ref(target).setMetadata({ [UNREAD_KEY]: unread ? true : null });
 }
 
 export interface GoalSummary {

@@ -7,6 +7,8 @@ export const SINCE_KEY = "goals.since";
 export const NAME_KEY = "goals.name";
 /** The day ("YYYY-MM-DD", the user's local date) a thread waits for; it waits until that day starts. */
 export const WAIT_KEY = "goals.waitUntil";
+/** True on a thread the user marked as unread; opening the thread removes it. */
+export const UNREAD_KEY = "goals.unread";
 
 /** Metadata that makes a workspace a goal's main workspace, a task of a goal, or neither. */
 export function membership(

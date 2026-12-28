@@ -20,6 +20,7 @@ import {
   displayName,
   goalIdOf,
   goalName,
+  indicatorOf,
   isHome,
   joinGoal,
   leaveGoal,
@@ -183,7 +184,7 @@ function GoalThreads({
         displayName(item).toLowerCase().includes(needle) ||
         (item.branch ?? "").toLowerCase().includes(needle)),
     orderBy: byRecent,
-    groupBy: (item) => bucketOf(item.indicator),
+    groupBy: (item) => bucketOf(indicatorOf(item)),
   });
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   const open = (reference: WorkspaceRef) => {
@@ -593,8 +594,9 @@ function ThreadRow({
   const sizes = fontSizes(theme);
   const thread = useWorkspace(reference, (item) => ({
     name: displayName(item),
-    indicator: item.indicator,
-    label: item.indicatorLabel,
+    indicator: indicatorOf(item),
+    // Paseo's label names its own state, so a thread marked as unread takes our word.
+    label: indicatorOf(item) === item.indicator ? item.indicatorLabel : null,
     branch: item.branch,
     additions: item.diffStat?.additions ?? 0,
     deletions: item.diffStat?.deletions ?? 0,
