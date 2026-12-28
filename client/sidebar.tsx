@@ -221,6 +221,17 @@ function reordered(saved: readonly string[], keys: readonly string[], limit: num
   return [...keys, ...kept.slice(0, Math.max(0, limit - keys.length))];
 }
 
+/**
+ * The whole order of a list after an item was dragged among the rows the filter shows: the item
+ * goes right after the row above it, or first when there is none, and the hidden ones stay put.
+ */
+function withDragged(all: readonly string[], shown: readonly string[], dragged: string): string[] {
+  const order = all.filter((key) => key !== dragged);
+  const above = shown[shown.indexOf(dragged) - 1];
+  order.splice(above === undefined ? 0 : order.indexOf(above) + 1, 0, dragged);
+  return order;
+}
+
 /** The pointer history React Native's responder events carry, which its public types leave out. */
 type TouchHistory = {
   mostRecentTimeStamp: number;
@@ -296,7 +307,8 @@ function topOfIndex(keys: readonly string[], heights: ReadonlyMap<string, number
 
 /**
  * A list whose items the user drags by their first row to another place. The item follows the
- * pointer, a line shows where it will land, and dropping it hands the new order to `onDrop`.
+ * pointer, a line shows where it will land, and dropping it hands the new order and the item to
+ * `onDrop`.
  * Scrolling the sidebar during a drag keeps the item under the pointer. With `transfer`, an item
  * can also be dropped into another list.
  */
@@ -318,7 +330,7 @@ function SortableList<Item>({
   items: readonly Item[];
   keyOf(item: Item): string;
   scroll: DragScroll;
-  onDrop(keys: readonly string[]): void;
+  onDrop(keys: readonly string[], dragged: string): void;
   /** Spread `dragHandlers` on the row that starts a drag; they are undefined where rows cannot be dragged. */
   renderItem(item: Item, dragHandlers: GestureResponderHandlers | undefined): ReactNode;
   /** Makes the list known under this key, so that items dragged from other lists can land in it. */
@@ -333,7 +345,6 @@ function SortableList<Item>({
   highlightKey?: string | null;
 }) {
   const keys = items.map(keyOf);
-  const dragOff = useContext(DragOffContext);
   const [drag, setDrag] = useState<Reorder | null>(null);
   const container = useRef<View>(null);
   const latest = useRef({ keys, onDrop, transfer });
@@ -402,7 +413,7 @@ function SortableList<Item>({
       const order = keys.filter((key) => key !== current.key);
       order.splice(current.to, 0, current.key);
       if (order.length === keys.length && order.every((key, index) => key === keys[index])) return;
-      latest.current.onDrop(order);
+      latest.current.onDrop(order, current.key);
     };
     const list = PanResponder.create({
       // Each press starts with no row of this list pressed; the row pressed, if any, notes itself next.
@@ -474,7 +485,7 @@ function SortableList<Item>({
         ? topOfIndex(keys, dragger.heights, incoming)
         : null;
   return (
-    <View ref={container} {...(dragOff ? undefined : dragger.listHandlers)}>
+    <View ref={container} {...dragger.listHandlers}>
       {items.map((item, index) => {
         const key = keys[index];
         return (
@@ -499,7 +510,7 @@ function SortableList<Item>({
                 : null,
             ]}
           >
-            {renderItem(item, dragOff ? undefined : dragger.rowHandlersFor(key))}
+            {renderItem(item, dragger.rowHandlersFor(key))}
           </Animated.View>
         );
       })}
@@ -723,9 +734,6 @@ function useTaskTransfer(
   return { ...controller, from: state.from, target: state.target };
 }
 
-/** True while the sidebar hides some rows: dragging among the rows shown would lose the others' places. */
-const DragOffContext = createContext(false);
-
 /** Which row's ⋯ menu is open, by workspace ref key: one at a time across the sidebar. */
 const RowMenuContext = createContext<{ openKey: string | null; setOpenKey(key: string | null): void }>({
   openKey: null,
@@ -881,6 +889,18 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   const tasksOf = (goal: WorkspaceRef) => taskTrees.get(goal.key) ?? NO_TASK_NODES;
   const flatten = (nodes: readonly TaskNode[]): WorkspaceRef[] =>
     nodes.flatMap((node) => [node.reference, ...flatten(node.children)]);
+  /** The keys of a goal's tasks or of a task's sub-tasks, hidden ones too, in their order. */
+  const listOf = (listKey: string): string[] => {
+    const childrenIn = (nodes: readonly TaskNode[]): readonly TaskNode[] | undefined => {
+      for (const node of nodes) {
+        const found = node.reference.key === listKey ? node.children : childrenIn(node.children);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    const nodes = taskTrees.get(listKey) ?? childrenIn([...taskTrees.values()].flat()) ?? NO_TASK_NODES;
+    return nodes.map((node) => node.reference.key);
+  };
 
   const paseo = usePaseo();
   const transfer = useTaskTransfer(scroll, viewport, goals, (taskKey, fromGoal, target) => {
@@ -891,9 +911,10 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     // The task takes its place in the goal's order, and leaves the old goal's.
     const sourceOrder = tasksOf(source).map((item) => item.reference.key);
     const targetOrder = tasksOf(goal).map((item) => item.reference.key);
-    const order = [...targetOrder];
-    order.splice(Math.min(target.index, order.length), 0, taskKey);
-    setTaskOrder(goal.key, order);
+    const shownOrder = shownTasksOf(goal).map((item) => item.reference.key);
+    const last = target.index > shownOrder.length;
+    shownOrder.splice(target.index, 0, taskKey);
+    setTaskOrder(goal.key, last ? [...targetOrder, taskKey] : withDragged(targetOrder, shownOrder, taskKey));
     setTaskOrder(source.key, sourceOrder.filter((key) => key !== taskKey));
     // Its sub-tasks go with it, after it. Each joins a moment after the one before, so they keep
     // their order.
@@ -1014,7 +1035,6 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
 
   return (
     <RowMenuContext.Provider value={menus}>
-    <DragOffContext.Provider value={filtered}>
     <View ref={viewport} style={{ flex: 1 }}>
     <ScrollView
       style={{ flex: 1 }}
@@ -1100,7 +1120,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           items={shownGoals}
           keyOf={(reference) => reference.key}
           scroll={scroll}
-          onDrop={setGoalOrder}
+          onDrop={(keys, dragged) => setGoalOrder(withDragged(goals.map((goal) => goal.key), keys, dragged))}
           registryKey={GOALS_LIST}
           register={transfer.register}
           liftKey={transfer.from}
@@ -1118,7 +1138,9 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
               held={held}
               dragHandlers={dragHandlers}
               scroll={scroll}
-              onTaskDrop={setTaskOrder}
+              onTaskDrop={(listKey, keys, dragged) =>
+                setTaskOrder(listKey, withDragged(listOf(listKey), keys, dragged))
+              }
               transfer={transfer.forGoal(reference.key)}
               register={transfer.register}
               incoming={transfer.target?.goalKey === reference.key ? transfer.target.index : null}
@@ -1158,7 +1180,6 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           ))}
     </ScrollView>
     </View>
-    </DragOffContext.Provider>
     </RowMenuContext.Provider>
   );
 }
@@ -1285,7 +1306,7 @@ function SortChooser({
           {option.value === value ? <Icon name="Check" size={14} color={theme.colors.foreground} /> : null}
         </Row>
       ))}
-      {CAN_DRAG ? <Hint theme={theme}>Drag a goal or a task to move it, while the filter shows every status.</Hint> : null}
+      {CAN_DRAG ? <Hint theme={theme}>Drag a goal or a task to move it.</Hint> : null}
     </Choices>
   );
 }
@@ -1380,7 +1401,7 @@ function GoalRow({
   /** Dragging the goal's title row moves the goal. */
   dragHandlers: GestureResponderHandlers | undefined;
   scroll: DragScroll;
-  onTaskDrop(listKey: string, keys: readonly string[]): void;
+  onTaskDrop(listKey: string, keys: readonly string[], dragged: string): void;
   /** Lets the goal's tasks be dragged to another goal. */
   transfer: DragTransfer;
   register: RegisterList;
@@ -1554,7 +1575,7 @@ function TaskList({
   numbers: ReadonlyMap<string, number>;
   held: boolean;
   scroll: DragScroll;
-  onDrop(listKey: string, keys: readonly string[]): void;
+  onDrop(listKey: string, keys: readonly string[], dragged: string): void;
   /** A goal's own tasks (not sub-tasks) can be dragged to another goal, and take tasks from others. */
   transfer?: DragTransfer;
   register?: RegisterList;
@@ -1566,7 +1587,7 @@ function TaskList({
       items={nodes}
       keyOf={(node) => node.reference.key}
       scroll={scroll}
-      onDrop={(keys) => onDrop(listKey, keys)}
+      onDrop={(keys, dragged) => onDrop(listKey, keys, dragged)}
       registryKey={register ? listKey : undefined}
       register={register}
       transfer={transfer}
