@@ -958,8 +958,8 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     })();
   });
 
-  // The status filter: threads with a status the user hid are left out, except the one open, and a
-  // goal shows while it or one of its tasks shows.
+  // The status filter: threads with a status the user hid are left out, except the one open. Goals
+  // always show, whatever the state of their main chat and tasks.
   const hiddenStatuses = values.hiddenStatuses;
   const filtered = hiddenStatuses.length > 0;
   const activeKey = view.active.workspace?.key;
@@ -988,9 +988,6 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     ? new Map(goals.map((goal) => [goal.key, shownNodes(tasksOf(goal))]))
     : taskTrees;
   const shownTasksOf = (goal: WorkspaceRef) => shownTrees.get(goal.key) ?? NO_TASK_NODES;
-  const shownGoals = filtered
-    ? goals.filter((goal) => shows(goal) || shownTasksOf(goal).length > 0)
-    : goals;
   const shownOthers = filtered
     ? others
         .map((group) => ({ ...group, items: group.items.filter(shows) }))
@@ -1002,7 +999,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   const order: WorkspaceRef[] = [];
   const threads: WorkspaceRef[] = [];
   if (!goalsCollapsed)
-    for (const goal of shownGoals) {
+    for (const goal of goals) {
       order.push(goal);
       if (!isExpanded(goal)) continue;
       const tasks = flatten(shownTasksOf(goal));
@@ -1131,13 +1128,13 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           {moveError}
         </Text>
       ) : null}
-      {goalsCollapsed ? null : shownGoals.length ? (
+      {goalsCollapsed ? null : goals.length ? (
         <SortableList
           theme={theme}
-          items={shownGoals}
+          items={goals}
           keyOf={(reference) => reference.key}
           scroll={scroll}
-          onDrop={(keys, dragged) => setGoalOrder(withDragged(goals.map((goal) => goal.key), keys, dragged))}
+          onDrop={(keys) => setGoalOrder(keys)}
           registryKey={GOALS_LIST}
           register={transfer.register}
           liftKey={transfer.from}
@@ -1164,8 +1161,6 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
             />
           )}
         />
-      ) : goals.length ? (
-        <Hint theme={theme}>No goal has a thread with a status the filter shows.</Hint>
       ) : (
         <Hint theme={theme}>
           No goals yet. Press + to start one, or run "Make this workspace a goal" from the Command
