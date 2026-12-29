@@ -27,7 +27,8 @@ and their state, so you can see what needs you and move between threads quickly.
 
 **Goals sidebar view**
 
-- Lists goals with their tasks and sub-tasks, and the workspaces in no goal by project.
+- Lists goals with their tasks and sub-tasks, and the workspaces in no goal by project. Threads show
+  their state; goal rows show none.
 - Sort goals by name, recent activity or creation, or drag goals and tasks into your own order.
   Tasks keep their place instead of moving with activity.
 - Drag a task onto another goal to move it there, with its sub-tasks.

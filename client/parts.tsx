@@ -212,26 +212,6 @@ export function Dot({ color }: { color: string }) {
   return <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />;
 }
 
-export function CountBadge({ count, theme }: { count: number; theme: PluginTheme }) {
-  return (
-    <View
-      style={{
-        minWidth: 18,
-        height: 18,
-        borderRadius: 9,
-        paddingHorizontal: 5,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: theme.colors.accent,
-      }}
-    >
-      <Text style={{ color: theme.colors.accentForeground, fontSize: 11, fontWeight: "600" }}>
-        {count}
-      </Text>
-    </View>
-  );
-}
-
 /** An inline name editor: Enter or the check saves, Escape or the cross cancels. */
 export function InlineRename({
   theme,

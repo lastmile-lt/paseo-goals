@@ -52,7 +52,6 @@ import {
   indicatorOf,
   isHome,
   isMarkedUnread,
-  isTaskOf,
   isWaiting,
   isVisible,
   membership,
@@ -67,8 +66,6 @@ import {
   type Bucket,
 } from "./goals";
 import {
-  CountBadge,
-  Dot,
   GoalStamper,
   IconButton,
   ignorePressesAfterDrop,
@@ -1428,19 +1425,8 @@ function GoalRow({
   const goal = useWorkspace(reference, (item) => ({
     name: goalName(item),
     project: item.project as ProjectRef | null,
-    indicator: indicatorOf(item),
-    markedUnread: isMarkedUnread(item),
     waitUntil: item.metadata[WAIT_KEY],
   }));
-  const states = useWorkspaces({
-    where: (item) =>
-      item.ref.key === reference.key || isTaskOf(item, reference.hostId, reference.id),
-    groupBy: indicatorOf,
-  });
-  const count = (indicator: string) => states.find((group) => group.key === indicator)?.items.length ?? 0;
-  const needsInput = count("needs_input") + count("failed");
-  const unread = count("attention");
-  const running = count("running") + count("waiting");
   const activeKey = view.active.workspace?.key;
   const active = activeKey === reference.key || (!expanded && containsTask(tasks, activeKey));
 
@@ -1474,7 +1460,6 @@ function GoalRow({
             accessibilityLabel={`Open goal ${goal.name}. Long press to rename.`}
             onPress={() => {
               menu.close();
-              if (goal.markedUnread) markRead(paseo, reference);
               if (!view.layout.compact) showThreads(reference.id);
               view.navigation.openWorkspace(reference);
             }}
@@ -1492,12 +1477,6 @@ function GoalRow({
                 <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
                   {goal.name}
                 </Text>
-                {running ? <StatusIcon indicator="running" theme={theme} size={12} /> : null}
-                {needsInput ? (
-                  <CountBadge count={needsInput} theme={theme} />
-                ) : unread ? (
-                  <Dot color={theme.colors.accent} />
-                ) : null}
                 {menu.shown(hovered) || view.layout.compact ? (
                   <MoreButton theme={theme} name={goal.name} menu={menu} />
                 ) : null}
@@ -1938,7 +1917,8 @@ function RowMenu({
     });
   };
   const waiting = isWaiting(waitUntil, Date.now());
-  // Only an idle thread can be marked: any other state shows in place of the mark.
+  // Only an idle thread can be marked: any other state shows in place of the mark, and a goal's row
+  // shows no state at all.
   const idle = useWorkspace(reference, (item) => bucketOf(item.indicator) === "idle");
   const markedUnread = useWorkspace(reference, isMarkedUnread) ?? false;
   return (
@@ -1972,7 +1952,7 @@ function RowMenu({
               label={waiting ? "Stop waiting" : "Wait for tomorrow"}
               onPress={() => run(() => toggleWaiting(paseo, reference, waitUntil))}
             />
-            {idle ? (
+            {idle && kind !== "goal" ? (
               <MenuItem
                 theme={theme}
                 icon={markedUnread ? "MailOpen" : "Mail"}
