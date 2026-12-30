@@ -1,5 +1,4 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { z } from "zod";
 import {
   JUMP_ANY_ACTION,
   JUMP_SCOPE,
@@ -8,7 +7,6 @@ import {
   NEXT_ROW_ACTION,
   PREVIOUS_ROW_ACTION,
   findGoal,
-  goalIdOf,
   joinGoal,
   jumpActionId,
   jumpTo,
@@ -16,42 +14,19 @@ import {
   listGoals,
   makeGoal,
   pressedDigit,
-  setPluginClient,
   stepRow,
   toggleWaiting,
 } from "./client/goals";
 import { GoalField } from "./client/new-workspace";
 import { GoalsSidebar } from "./client/sidebar";
-import { ThreadsPanel } from "./client/threads";
-
-type Layout = ReturnType<PluginClientContext["workspaceLayout"]>;
-
-function showThreadsIn(layout: Layout, params: { rename?: number; choose?: number } = {}) {
-  layout.open({ panelId: "threads", params }, { placement: { type: "explorer" } });
-  layout.explorer.show();
-}
-
-function openPicker(layout: Layout) {
-  showThreadsIn(layout, { choose: Date.now() });
-}
 
 export default function contribute(client: PluginClientContext) {
-  setPluginClient(client);
   const cleanups = [
     client.addSidebarView({
       id: "goals",
       title: "Goals",
       description: "Workspaces grouped by the goal they work on",
       Component: GoalsSidebar,
-    }),
-    client.addWorkspacePanel({
-      id: "threads",
-      title: "Threads",
-      icon: "ListTodo",
-      locations: ["explorer", "workspace"],
-      minWidth: 320,
-      params: z.object({ rename: z.number().optional(), choose: z.number().optional() }),
-      Component: ThreadsPanel,
     }),
     client.addNewWorkspaceItem({ id: "goal", Component: GoalField }),
     client.addCommandCenterItem({
@@ -61,16 +36,6 @@ export default function contribute(client: PluginClientContext) {
       keywords: ["sidebar", "goal"],
       context: "global",
       onSelect: () => client.sidebarView.toggle("goals"),
-    }),
-    client.addCommandCenterItem({
-      id: "open-threads",
-      title: "Goals: show threads",
-      icon: "ListTodo",
-      keywords: ["goal", "tasks"],
-      context: "workspace",
-      onSelect({ workspaceLayout }) {
-        showThreadsIn(workspaceLayout);
-      },
     }),
     client.addCommandCenterItem({
       id: "make-goal",
@@ -83,17 +48,6 @@ export default function contribute(client: PluginClientContext) {
       },
     }),
     client.addCommandCenterItem({
-      id: "rename-goal",
-      title: "Goals: rename this goal",
-      icon: "Pencil",
-      keywords: ["goal", "rename", "name"],
-      context: "workspace",
-      onSelect({ workspace, workspaceLayout }) {
-        // Renames the goal this workspace belongs to, in the Threads panel's header.
-        showThreadsIn(workspaceLayout, { rename: goalIdOf(workspace) ? Date.now() : undefined });
-      },
-    }),
-    client.addCommandCenterItem({
       id: "leave-goal",
       title: "Goals: remove this workspace from its goal",
       icon: "CircleSlash",
@@ -103,39 +57,24 @@ export default function contribute(client: PluginClientContext) {
         await leaveGoal(paseo, workspace);
       },
     }),
-    client.addCommandCenterItem({
-      id: "choose-goal",
-      title: "Goals: add this workspace to a goal or move it to another",
-      icon: "ArrowRightLeft",
-      keywords: ["goal", "move", "add", "assign"],
-      context: "workspace",
-      onSelect({ workspaceLayout }) {
-        openPicker(workspaceLayout);
-      },
-    }),
     client.addSlashCommand({
       name: "set-goal",
       description: "Add this workspace to a goal or move it: a goal name, new, or none",
       argumentHint: "[goal name | new | none]",
       context: "workspace",
-      async onSubmit({ args, paseo, workspace, workspaceLayout }) {
+      async onSubmit({ args, paseo, workspace }) {
         const query = args.trim();
-        if (!query) return openPicker(workspaceLayout);
-        if (/^new$/i.test(query)) {
-          await makeGoal(paseo, workspace.id);
-        } else if (/^(none|remove)$/i.test(query)) {
-          await leaveGoal(paseo, workspace);
-        } else {
-          const goals = (await listGoals(paseo)).filter((goal) => goal.id !== workspace.id);
-          const goal = findGoal(goals, query);
-          if (goal === "ambiguous") {
-            openPicker(workspaceLayout);
-            throw new Error(`Several goals match "${query}". Pick one in the Threads panel.`);
-          }
-          if (!goal) throw new Error(`No goal matches "${query}".`);
-          await joinGoal(paseo, workspace, goal.id);
-        }
-        showThreadsIn(workspaceLayout);
+        if (/^new$/i.test(query)) return makeGoal(paseo, workspace.id);
+        if (/^(none|remove)$/i.test(query)) return leaveGoal(paseo, workspace);
+        const goals = (await listGoals(paseo)).filter((goal) => goal.id !== workspace.id);
+        const goal = query ? findGoal(goals, query) : null;
+        if (goal && goal !== "ambiguous") return joinGoal(paseo, workspace, goal.id);
+        const problem = !query
+          ? "Type a goal's name, new or none."
+          : goal
+            ? `Several goals match "${query}".`
+            : `No goal matches "${query}".`;
+        throw new Error(`${problem} Goals: ${goals.map((item) => item.name).join(", ") || "none yet"}.`);
       },
     }),
   ];
@@ -213,7 +152,6 @@ export default function contribute(client: PluginClientContext) {
     client.addKeybinding({ action: PREVIOUS_ROW_ACTION, combo: "Mod+[", when: { scope: JUMP_SCOPE } }),
   );
   return async () => {
-    setPluginClient(null);
     for (const cleanup of cleanups) await cleanup();
   };
 }

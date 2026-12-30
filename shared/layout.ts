@@ -33,13 +33,3 @@ export const layoutSettings = defineSettings({
 });
 
 export type GoalSort = "name" | "recent" | "created" | "custom";
-
-// The Threads panel's folded sections ("context", "threads"), kept on this device only.
-export const panelSettings = defineSettings({
-  id: "panel",
-  scope: "device",
-  version: 1,
-  schema: z.object({
-    collapsed: z.array(z.string()).default([]),
-  }),
-});

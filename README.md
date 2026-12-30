@@ -22,9 +22,9 @@ and their state, so you can see what needs you and move between threads quickly.
   (`read_goal_context`) and save a link to a key document, such as a design doc, an issue or a PR
   (`save_goal_link`).
 - Workspaces an agent creates from a goal's workspace join the goal automatically.
-- A new thread, in a goal or not, gets a short, specific name when its agent finishes the first
-  answer: "make a design doc for ABC-123" becomes "Refund split between cards". A name you or an
-  agent gave it stays.
+- A new thread, in a goal or not, gets a short name within seconds that says what the work is
+  about: "compose a design doc for splitting refunds" becomes "Refund split between cards". A name
+  you or an agent gave it stays.
 
 **Goals sidebar view**
 
@@ -45,17 +45,11 @@ and their state, so you can see what needs you and move between threads quickly.
 - A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, marks as unread, and
   archives.
 
-**Threads panel**
-
-- Shows a goal's tasks by state (needs you, to review, running, idle) with search.
-- Shows the goal's context: links to its key documents as small cards that open in the browser.
-- Renames the goal and moves a workspace to another goal.
-
 **Elsewhere in Paseo**
 
 - A Goal field on the New workspace screen starts a goal or adds the workspace to one.
-- `/set-goal [goal name | new | none]` and Command Center items add a workspace to a goal, make it
-  a goal or take it out.
+- `/set-goal [goal name | new | none]` adds a workspace to a goal, makes it a goal or takes it
+  out. Command Center items do the last two.
 
 `OVERVIEW.md` describes every capability in detail.
 

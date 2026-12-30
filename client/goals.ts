@@ -1,4 +1,3 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
 import type { PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 
 // A goal is a workspace marked as the goal's main workspace (its main chat). Workspaces that work
@@ -18,20 +17,6 @@ export function goalIdOf(workspace: Snapshot): string | null {
   if (isHome(workspace)) return workspace.id;
   const value = workspace.metadata[GOAL_KEY];
   return typeof value === "string" ? value : null;
-}
-
-/** A task of the goal, without the goal's main workspace. */
-export function isTaskOf(
-  workspace: PluginWorkspaceSnapshot,
-  hostId: string,
-  goalId: string,
-): boolean {
-  return (
-    workspace.hostId === hostId &&
-    !isHome(workspace) &&
-    workspace.metadata[GOAL_KEY] === goalId &&
-    isVisible(workspace)
-  );
 }
 
 export function isVisible(workspace: Pick<PluginWorkspaceSnapshot, "background" | "archivingAt">) {
@@ -157,30 +142,7 @@ export function takePendingIntent(hostId: string, projectId: string | null): Goa
   return pending.intent;
 }
 
-let pluginClient: PluginClientContext | null = null;
-
-export function setPluginClient(client: PluginClientContext | null): void {
-  pluginClient = client;
-}
-
-/** Shows the goal's Threads panel in the workspace's Explorer. Wide layouts only. */
-export function showThreads(workspaceId: string): void {
-  if (!pluginClient) return;
-  try {
-    const layout = pluginClient.workspaceLayout(workspaceId);
-    const state = layout.get();
-    const existing = state.tabs.find((tab) => tab.panelId.endsWith("/threads"));
-    // The user moved Threads into a main pane: leave it there rather than covering the chat.
-    if (existing && state.panes.some((pane) => pane.id === existing.paneId && pane.kind === "main"))
-      return;
-    layout.open({ panelId: "threads" }, { placement: { type: "explorer" } });
-    layout.explorer.show();
-  } catch {
-    // The workspace is on another host or not loaded yet; opening it is enough.
-  }
-}
-
-// Actions shared by the panel, the Command Center and the /goal command.
+// Actions shared by the sidebar, the Command Center and the /set-goal command.
 type Paseo = import("@getpaseo/plugin/client").PluginPaseoApi;
 
 /**
@@ -213,7 +175,7 @@ async function reopenIdleAgents(paseo: Paseo, workspaceId: string): Promise<void
 export async function renameGoal(paseo: Paseo, goalId: string, name: string): Promise<void> {
   const workspace = paseo.workspaces.ref(goalId);
   await workspace.setMetadata(renameMetadata(name));
-  // The main chat carries the goal's name, so the Threads list and the sidebar agree.
+  // The main chat carries the goal's name, so the sidebar and Paseo's own lists agree.
   if (name.trim()) await workspace.setTitle(name.trim());
   await reopenIdleAgents(paseo, goalId);
 }

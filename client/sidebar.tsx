@@ -60,13 +60,13 @@ import {
   setJumpTargets,
   setPendingIntent,
   setUnread,
-  showThreads,
   toggleWaiting,
   WAIT_KEY,
   type Bucket,
 } from "./goals";
 import {
   GoalStamper,
+  OldThreadsTabs,
   IconButton,
   ignorePressesAfterDrop,
   InlineRename,
@@ -585,7 +585,6 @@ function useReturnToGoalOnArchive(view: PluginSidebarViewProps, goals: readonly 
         (reference) => reference.hostId === watched.task.hostId && reference.id === watched.goalId,
       );
       if (!goal) return;
-      if (!layout.compact) showThreads(goal.id);
       navigation.openWorkspace(goal);
     };
     if (open?.key === watched.task.key) {
@@ -597,7 +596,7 @@ function useReturnToGoalOnArchive(view: PluginSidebarViewProps, goals: readonly 
     }
     if (!open && leftAt.current !== null && Date.now() - leftAt.current < RETURN_WINDOW_MS) goToGoal();
     else setWatched(null);
-  }, [watched, taskState, open?.key, goals, layout.compact, navigation]);
+  }, [watched, taskState, open?.key, goals, navigation]);
 }
 
 /** The key the list of goals is known by to the lists of tasks, whose keys are their goals' keys. */
@@ -1070,6 +1069,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
       scrollEventThrottle={CAN_DRAG ? 16 : undefined}
     >
       <GoalStamper />
+      <OldThreadsTabs />
       <SectionHeader
         theme={theme}
         title="Goals"
@@ -1469,7 +1469,6 @@ function GoalRow({
             accessibilityLabel={`Open goal ${goal.name}. Long press to rename.`}
             onPress={() => {
               menu.close();
-              if (!view.layout.compact) showThreads(reference.id);
               view.navigation.openWorkspace(reference);
             }}
             onLongPress={() => setRenaming(true)}

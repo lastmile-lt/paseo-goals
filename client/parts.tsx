@@ -2,6 +2,7 @@ import type { PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 import {
   usePaseo,
   useWorkspace,
+  useWorkspaceLayout,
   useWorkspaces,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
@@ -245,10 +246,6 @@ export function useModifierHeld(): boolean {
   return held;
 }
 
-export function Dot({ color }: { color: string }) {
-  return <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />;
-}
-
 /** An inline name editor: Enter or the check saves, Escape or the cross cancels. */
 export function InlineRename({
   theme,
@@ -328,10 +325,39 @@ export function useNow(): number {
   return now;
 }
 
+/**
+ * Closes the Threads tabs that earlier versions opened in the Explorer: Paseo keeps them, but
+ * without their panel they only say that it is unavailable. An Explorer that was showing one was
+ * opened for it, so it is hidden too.
+ */
+export function OldThreadsTabs() {
+  const workspaces = useWorkspaces({ where: isVisible });
+  return (
+    <>
+      {workspaces.map((reference) => (
+        <OldThreadsTab key={reference.key} workspaceId={reference.id} />
+      ))}
+    </>
+  );
+}
+
+function OldThreadsTab({ workspaceId }: { workspaceId: string }) {
+  const layout = useWorkspaceLayout(workspaceId);
+  useEffect(() => {
+    const { panes, tabs } = layout.get();
+    for (const tab of tabs.filter((item) => item.panelId === "goals/threads")) {
+      const pane = panes.find((item) => item.id === tab.paneId);
+      layout.close(tab.id);
+      if (pane?.kind === "explorer" && pane.activeTabId === tab.id) layout.explorer.hide();
+    }
+  }, [layout]);
+  return null;
+}
+
 // Workspaces an agent creates (for example through Paseo's create_workspace tool) record the
 // workspace that created them. One created from a goal's workspace after that workspace joined the
 // goal joins it too. Older children stay out, so making a busy workspace a goal pulls nothing in.
-// It runs while the Goals sidebar or a Threads panel is on screen.
+// It runs while the Goals sidebar is on screen.
 const stamped = new Set<string>();
 
 export function GoalStamper() {
