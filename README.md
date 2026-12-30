@@ -35,6 +35,7 @@ and their state, so you can see what needs you and move between threads quickly.
 - A filter picks the thread statuses to show (needs you, to review, running, idle, waiting for
   tomorrow); all are shown at first, and goals always stay. Its funnel icon is crossed out while it
   hides something.
+- Thread names take up to two lines, so the sidebar can be narrow.
 - A bar in the margin marks the thread you have open.
 - Keyboard: Cmd+1–9 open the first nine threads, Cmd+] and Cmd+[ open the next and previous
   thread (skipping goals and threads waiting for tomorrow), Cmd+Shift+M marks a thread as waiting

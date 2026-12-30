@@ -738,6 +738,10 @@ function useTaskTransfer(
   return { ...controller, from: state.from, target: state.target };
 }
 
+/** Below this sidebar width a thread's row leaves out its state word: the name needs the room, and the icon shows the state. */
+const NARROW_WIDTH = 260;
+const NarrowContext = createContext(false);
+
 /** Which row's ⋯ menu is open, by workspace ref key: one at a time across the sidebar. */
 const RowMenuContext = createContext<{ openKey: string | null; setOpenKey(key: string | null): void }>({
   openKey: null,
@@ -772,6 +776,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   const now = useNow();
   const scroll = useRef<DragScroll>({ y: 0, onScroll: null }).current;
   const viewport = useRef<View>(null);
+  const [narrow, setNarrow] = useState(false);
 
   const sort = values.goalSort;
   const listed = useWorkspaces({
@@ -1046,7 +1051,12 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
 
   return (
     <RowMenuContext.Provider value={menus}>
-    <View ref={viewport} style={{ flex: 1 }}>
+    <NarrowContext.Provider value={narrow}>
+    <View
+      ref={viewport}
+      style={{ flex: 1 }}
+      onLayout={(event) => setNarrow(event.nativeEvent.layout.width < NARROW_WIDTH)}
+    >
     <ScrollView
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 16 }}
@@ -1189,6 +1199,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           ))}
     </ScrollView>
     </View>
+    </NarrowContext.Provider>
     </RowMenuContext.Provider>
   );
 }
@@ -1736,6 +1747,7 @@ function WorkspaceRow({
   const sizes = fontSizes(theme);
   const paseo = usePaseo();
   const menu = useRowMenu(reference.key);
+  const narrow = useContext(NarrowContext);
   const [renaming, setRenaming] = useState(false);
   const workspace = useWorkspace(reference, (item) => ({
     name: displayName(item),
@@ -1749,7 +1761,7 @@ function WorkspaceRow({
   const attention = bucket === "needs" || bucket === "review";
   // A thread put off until tomorrow shows a sunrise in place of its state icon; its state word stays.
   const waiting = isWaiting(workspace.waitUntil, now);
-  const word = statusWord(workspace.indicator) ?? (waiting ? "Tomorrow" : null);
+  const word = narrow ? null : (statusWord(workspace.indicator) ?? (waiting ? "Tomorrow" : null));
   const current = view.active.workspace?.key === reference.key;
   return (
     <View>
@@ -1796,7 +1808,7 @@ function WorkspaceRow({
                     <StatusIcon indicator={workspace.indicator} theme={theme} size={12} />
                   )}
                   <Text
-                    numberOfLines={1}
+                    numberOfLines={2}
                     style={{
                       flex: 1,
                       minWidth: 0,
