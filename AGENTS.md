@@ -73,6 +73,9 @@ running agent.
   `when: { scope: "sidebar" }`, so they apply only while the Goals sidebar is shown.
 - Sidebar layout choices (folds, sort, dragged order, filter) are device settings in
   `shared/layout.ts`; goal membership and goal context live in workspace metadata (`goals.*`).
+- Raise `version` in `shared/layout.ts` with every field you add there. The app shares device settings
+  between the copies of the plugin on all connected hosts, so an older copy at the same version
+  drops the fields it does not know, for the newer copies too.
 - Dragging rows works with a mouse on web only; touch screens scroll instead.
 
 ## Before you finish
