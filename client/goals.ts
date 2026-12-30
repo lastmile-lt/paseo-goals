@@ -1,7 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import type { PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 
-// A goal is a workspace marked as the goal's main workspace (its lead chat). Workspaces that work
+// A goal is a workspace marked as the goal's main workspace (its main chat). Workspaces that work
 // on the goal store the main workspace's id. Both live in workspace metadata on the daemon, so
 // every device sees the same goals.
 export { GOAL_KEY, HOME_KEY, NAME_KEY, SINCE_KEY, UNREAD_KEY, WAIT_KEY, membership } from "../shared/metadata";
@@ -184,7 +184,7 @@ export function showThreads(workspaceId: string): void {
 type Paseo = import("@getpaseo/plugin/client").PluginPaseoApi;
 
 /**
- * Reopens the idle top-level agents of a workspace so they get, drop or update the goal lead's
+ * Reopens the idle top-level agents of a workspace so they get, drop or update the goal's
  * instructions. Agents with live background work (a dev server, a watcher) are left alone, as
  * reopening could stop it; they pick the change up on their next session open.
  */
@@ -209,7 +209,7 @@ async function reopenIdleAgents(paseo: Paseo, workspaceId: string): Promise<void
   );
 }
 
-/** Renames a goal and its main chat; its lead agents reopen to use the new name. */
+/** Renames a goal and its main chat; its agents reopen to use the new name. */
 export async function renameGoal(paseo: Paseo, goalId: string, name: string): Promise<void> {
   const workspace = paseo.workspaces.ref(goalId);
   await workspace.setMetadata(renameMetadata(name));

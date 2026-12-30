@@ -39,7 +39,7 @@ Before every commit:
 | Path | Runs in | Holds |
 | --- | --- | --- |
 | `index.client.tsx`, `client/` | the Paseo app (desktop, web, iOS, Android) | the Goals sidebar view, the Threads panel, actions, keys, Command Center items, the New workspace field |
-| `index.server.ts`, `server/` | a daemon subprocess | the agent tools (`create_goal_task`, `read_goal_context`, `ask_goal_lead`, `save_goal_link`), the instructions goal agents get, and the topic names of new threads (`thread-names.ts`) |
+| `index.server.ts`, `server/` | a daemon subprocess | the agent tools (`create_goal_task`, `read_goal_context`, `save_goal_link`), the instructions goal agents get, and the topic names of new threads (`thread-names.ts`) |
 | `shared/` | both | settings schemas, metadata keys and notes parsing: Zod contracts and plain values only |
 | `paseo-plugin.json` | | the manifest: id `goals`, `requirements.paseo` |
 | `OVERVIEW.md` | | the listing page on paseo.sh: plain facts, no install commands |

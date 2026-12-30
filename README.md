@@ -6,7 +6,7 @@ toward, such as "Speed up the test suite", instead of by project.
 ## Why
 
 With many agents running at once, the project list stops telling you what each workspace is for.
-Goals gives each piece of work a home: a goal's main chat leads it and hands work to task
+Goals gives each piece of work a home: a goal's main chat stands for it and starts task
 workspaces, each with its own agent and git worktree. The sidebar shows every goal with its tasks
 and their state, so you can see what needs you and move between threads quickly.
 
@@ -14,12 +14,13 @@ and their state, so you can see what needs you and move between threads quickly.
 
 **Goals and tasks**
 
-- A goal is a workspace marked as the goal's main chat. Its agent delegates: for each request
-  that needs work it calls `create_goal_task`, which starts a new git worktree workspace in the
-  goal with its own agent, on the same provider, model and permission mode.
-- Task agents know which goal and task they work on. They can read the goal's context and its
-  other tasks (`read_goal_context`), ask the main chat a question (`ask_goal_lead`) and save a
-  link to a key document, such as a design doc, an issue or a PR (`save_goal_link`).
+- A goal is a workspace marked as the goal's main chat. When you ask it for work, its agent calls
+  `create_goal_task`, which starts a new git worktree workspace in the goal with its own agent, on
+  the same provider, model and permission mode. It does not coordinate the threads it starts.
+- Task agents know which goal and task they work on. They report to you in their
+  own thread, never to the main chat. They can read the goal's context and its other tasks
+  (`read_goal_context`) and save a link to a key document, such as a design doc, an issue or a PR
+  (`save_goal_link`).
 - Workspaces an agent creates from a goal's workspace join the goal automatically.
 - A new thread, in a goal or not, gets a short, specific name when its agent finishes the first
   answer: "make a design doc for ABC-123" becomes "Refund split between cards". A name you or an

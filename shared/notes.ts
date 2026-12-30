@@ -8,7 +8,7 @@ export interface GoalNote {
   text: string;
   /** ISO time it was saved. */
   at: string;
-  /** Who saved it: "you", "lead", or the task's title. */
+  /** Who saved it: "you", "main chat" ("lead" on older links), or the task's title. */
   source: string | null;
   /** The thread it was saved in: the workspace's id. Null for links saved before threads were kept. */
   workspaceId: string | null;
@@ -54,7 +54,7 @@ export function withNote(
 
 /**
  * Whether a note was saved in this thread. A note saved before notes kept their thread goes by who
- * saved it: the task's title, or the lead and you for the goal's main chat.
+ * saved it: the task's title, or "lead" and "you" for the goal's main chat.
  */
 export function isNoteOf(note: GoalNote, thread: { id: string; name: string; isGoal: boolean }): boolean {
   if (note.workspaceId) return note.workspaceId === thread.id;
