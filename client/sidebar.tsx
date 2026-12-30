@@ -738,6 +738,15 @@ function useTaskTransfer(
   return { ...controller, from: state.from, target: state.target };
 }
 
+/**
+ * The width at the end of a thread's row that its time, ⋯ and ⌘ number share, so swapping them
+ * never re-wraps the name. A row that changed height under the pointer would lose its hover, change
+ * back and flicker. It fits "⌘4", the widest of them; anything wider reaches into the gap before it.
+ */
+function endSlotWidth(fontSize: number): number {
+  return Math.ceil(fontSize * 2.25);
+}
+
 /** Which row's ⋯ menu is open, by workspace ref key: one at a time across the sidebar. */
 const RowMenuContext = createContext<{ openKey: string | null; setOpenKey(key: string | null): void }>({
   openKey: null,
@@ -1784,8 +1793,12 @@ function WorkspaceRow({
             style={{ paddingLeft: indent }}
           >
             {({ hovered }) => {
-              // The ⋯ takes the time's place while the pointer is on the row; phones always show it.
-              const more = menu.shown(hovered) || view.layout.compact;
+              // The ⋯ takes the time's place while the pointer is on the row; phones show both.
+              const time = (
+                <Text style={{ flexShrink: 0, color: theme.colors.foregroundMuted, fontSize: sizes.small }}>
+                  {relativeTime(workspace.time, now)}
+                </Text>
+              );
               return (
                 <>
                   {current ? <CurrentMarker theme={theme} /> : null}
@@ -1811,17 +1824,28 @@ function WorkspaceRow({
                   >
                     {workspace.name}
                   </Text>
-                  {shortcut ? (
-                    <Shortcut action={jumpActionId(shortcut)} />
-                  ) : (
+                  {view.layout.compact && !shortcut ? (
                     <>
-                      {more && !view.layout.compact ? null : (
-                        <Text style={{ flexShrink: 0, color: theme.colors.foregroundMuted, fontSize: sizes.small }}>
-                          {relativeTime(workspace.time, now)}
-                        </Text>
-                      )}
-                      {more ? <MoreButton theme={theme} name={workspace.name} menu={menu} /> : null}
+                      {time}
+                      <MoreButton theme={theme} name={workspace.name} menu={menu} />
                     </>
+                  ) : (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "flex-end",
+                        flexShrink: 0,
+                        width: endSlotWidth(sizes.small),
+                      }}
+                    >
+                      {shortcut ? (
+                        <Shortcut action={jumpActionId(shortcut)} />
+                      ) : menu.shown(hovered) ? (
+                        <MoreButton theme={theme} name={workspace.name} menu={menu} />
+                      ) : (
+                        time
+                      )}
+                    </View>
                   )}
                 </>
               );
