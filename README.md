@@ -21,9 +21,9 @@ and their state, so you can see what needs you and move between threads quickly.
   other tasks (`read_goal_context`), ask the main chat a question (`ask_goal_lead`) and save a
   link to a key document, such as a design doc, an issue or a PR (`save_goal_link`).
 - Workspaces an agent creates from a goal's workspace join the goal automatically.
-- A new thread, in a goal or not, gets a short topic name when its agent finishes the first
-  answer: "is ABC-123 still relevant?" becomes "Slow invoice exports". A name you or an agent
-  gave it stays.
+- A new thread, in a goal or not, gets a short, specific name when its agent finishes the first
+  answer: "make a design doc for ABC-123" becomes "Refund split between cards". A name you or an
+  agent gave it stays.
 
 **Goals sidebar view**
 
