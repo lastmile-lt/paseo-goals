@@ -73,8 +73,8 @@ import {
   Row,
   StatusIcon,
   fontSizes,
-  statusLook,
   statusWord,
+  Tooltip,
   useModifierHeld,
   useNow,
 } from "./parts";
@@ -738,10 +738,6 @@ function useTaskTransfer(
   return { ...controller, from: state.from, target: state.target };
 }
 
-/** Below this sidebar width a thread's row leaves out its state word: the name needs the room, and the icon shows the state. */
-const NARROW_WIDTH = 260;
-const NarrowContext = createContext(false);
-
 /** Which row's ⋯ menu is open, by workspace ref key: one at a time across the sidebar. */
 const RowMenuContext = createContext<{ openKey: string | null; setOpenKey(key: string | null): void }>({
   openKey: null,
@@ -776,7 +772,6 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   const now = useNow();
   const scroll = useRef<DragScroll>({ y: 0, onScroll: null }).current;
   const viewport = useRef<View>(null);
-  const [narrow, setNarrow] = useState(false);
 
   const sort = values.goalSort;
   const listed = useWorkspaces({
@@ -1051,12 +1046,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
 
   return (
     <RowMenuContext.Provider value={menus}>
-    <NarrowContext.Provider value={narrow}>
-    <View
-      ref={viewport}
-      style={{ flex: 1 }}
-      onLayout={(event) => setNarrow(event.nativeEvent.layout.width < NARROW_WIDTH)}
-    >
+    <View ref={viewport} style={{ flex: 1 }}>
     <ScrollView
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 16 }}
@@ -1199,7 +1189,6 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           ))}
     </ScrollView>
     </View>
-    </NarrowContext.Provider>
     </RowMenuContext.Provider>
   );
 }
@@ -1480,11 +1469,13 @@ function GoalRow({
           >
             {({ hovered }) => (
               <>
-                <Icon
-                  name={isWaiting(goal.waitUntil, now) ? "Sunrise" : "Target"}
-                  size={16}
-                  color={theme.colors.foreground}
-                />
+                {isWaiting(goal.waitUntil, now) ? (
+                  <Tooltip theme={theme} label="Tomorrow">
+                    <Icon name="Sunrise" size={16} color={theme.colors.foreground} />
+                  </Tooltip>
+                ) : (
+                  <Icon name="Target" size={16} color={theme.colors.foreground} />
+                )}
                 <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
                   {goal.name}
                 </Text>
@@ -1747,7 +1738,6 @@ function WorkspaceRow({
   const sizes = fontSizes(theme);
   const paseo = usePaseo();
   const menu = useRowMenu(reference.key);
-  const narrow = useContext(NarrowContext);
   const [renaming, setRenaming] = useState(false);
   const workspace = useWorkspace(reference, (item) => ({
     name: displayName(item),
@@ -1759,9 +1749,9 @@ function WorkspaceRow({
   if (!workspace) return null;
   const bucket = bucketOf(workspace.indicator);
   const attention = bucket === "needs" || bucket === "review";
-  // A thread put off until tomorrow shows a sunrise in place of its state icon; its state word stays.
+  // A thread put off until tomorrow shows a sunrise in place of its state icon; the tooltip has both.
   const waiting = isWaiting(workspace.waitUntil, now);
-  const word = narrow ? null : (statusWord(workspace.indicator) ?? (waiting ? "Tomorrow" : null));
+  const state = statusWord(workspace.indicator);
   const current = view.active.workspace?.key === reference.key;
   return (
     <View>
@@ -1802,11 +1792,13 @@ function WorkspaceRow({
                   {subtask ? (
                     <Icon name="CornerDownRight" size={12} color={theme.colors.foregroundMuted} />
                   ) : null}
-                  {waiting ? (
-                    <Icon name="Sunrise" size={12} color={theme.colors.foreground} />
-                  ) : (
-                    <StatusIcon indicator={workspace.indicator} theme={theme} size={12} />
-                  )}
+                  <Tooltip theme={theme} label={!waiting ? state : bucket === "idle" ? "Tomorrow" : `Tomorrow · ${state}`}>
+                    {waiting ? (
+                      <Icon name="Sunrise" size={12} color={theme.colors.foreground} />
+                    ) : (
+                      <StatusIcon indicator={workspace.indicator} theme={theme} size={12} />
+                    )}
+                  </Tooltip>
                   <Text
                     numberOfLines={2}
                     style={{
@@ -1823,20 +1815,6 @@ function WorkspaceRow({
                     <Shortcut action={jumpActionId(shortcut)} />
                   ) : (
                     <>
-                      {word ? (
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            flexShrink: 0,
-                            color: statusWord(workspace.indicator)
-                              ? statusLook(workspace.indicator, theme).color
-                              : theme.colors.foregroundMuted,
-                            fontSize: sizes.small,
-                          }}
-                        >
-                          {word}
-                        </Text>
-                      ) : null}
                       {more && !view.layout.compact ? null : (
                         <Text style={{ flexShrink: 0, color: theme.colors.foregroundMuted, fontSize: sizes.small }}>
                           {relativeTime(workspace.time, now)}

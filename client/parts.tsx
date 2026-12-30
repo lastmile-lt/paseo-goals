@@ -157,8 +157,8 @@ export function statusLook(indicator: WorkspaceIndicator, theme: PluginTheme) {
   }
 }
 
-/** The state in words; idle work shows none. */
-export function statusWord(indicator: WorkspaceIndicator): string | null {
+/** The state in words, for the tooltip of its icon. */
+export function statusWord(indicator: WorkspaceIndicator): string {
   switch (indicator) {
     case "needs_input":
       return "Needs input";
@@ -171,11 +171,11 @@ export function statusWord(indicator: WorkspaceIndicator): string | null {
     case "attention":
       return "Unread";
     default:
-      return null;
+      return "Idle";
   }
 }
 
-/** A still icon for every state, running included: the words beside it already say the state. */
+/** A still icon for every state, running included. */
 export function StatusIcon({
   indicator,
   theme,
@@ -187,6 +187,43 @@ export function StatusIcon({
 }) {
   const look = statusLook(indicator, theme);
   return <Icon name={look.icon} size={size} color={look.color} />;
+}
+
+/**
+ * Shows a label above an icon while the pointer is on it. Above, because the rows below a list row
+ * are drawn over it. The padding widens the small icon's hover area without moving anything.
+ */
+export function Tooltip({ theme, label, children }: { theme: PluginTheme; label: string; children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <View
+      onPointerEnter={() => setShown(true)}
+      onPointerLeave={() => setShown(false)}
+      style={{ padding: 6, margin: -6, zIndex: 1 }}
+    >
+      {children}
+      {shown ? (
+        // Wider than the icon, so the label keeps to one line.
+        <View style={{ position: "absolute", bottom: "100%", left: 0, width: 200, alignItems: "flex-start", pointerEvents: "none" }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 6,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface0,
+              color: theme.colors.foreground,
+              fontSize: fontSizes(theme).small,
+            }}
+          >
+            {label}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** True while Cmd (Ctrl off macOS) has been held for a moment, to show the row shortcuts. */

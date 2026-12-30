@@ -42,6 +42,7 @@ import {
   StatusIcon,
   fontSizes,
   statusWord,
+  Tooltip,
   useNow,
 } from "./parts";
 import { panelSettings } from "../shared/layout";
@@ -595,8 +596,6 @@ function ThreadRow({
   const thread = useWorkspace(reference, (item) => ({
     name: displayName(item),
     indicator: indicatorOf(item),
-    // Paseo's label names its own state, so a thread marked as unread takes our word.
-    label: indicatorOf(item) === item.indicator ? item.indicatorLabel : null,
     branch: item.branch,
     additions: item.diffStat?.additions ?? 0,
     deletions: item.diffStat?.deletions ?? 0,
@@ -615,7 +614,6 @@ function ThreadRow({
   if (!thread) return null;
   const parentName = parentTask && parentTask.goalId === thread.goalId ? parentTask.name : null;
   const details = [
-    thread.label ?? statusWord(thread.indicator),
     thread.branch,
     thread.additions || thread.deletions ? `+${thread.additions} −${thread.deletions}` : null,
   ].filter(Boolean);
@@ -629,7 +627,9 @@ function ThreadRow({
       style={{ alignItems: "flex-start", paddingVertical: 8, gap: 10 }}
     >
       <View style={{ paddingTop: 2 }}>
-        <StatusIcon indicator={thread.indicator} theme={theme} size={16} />
+        <Tooltip theme={theme} label={statusWord(thread.indicator)}>
+          <StatusIcon indicator={thread.indicator} theme={theme} size={16} />
+        </Tooltip>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={2} style={{ color: theme.colors.foreground, fontSize: sizes.body, fontWeight: "500" }}>
