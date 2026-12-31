@@ -11,7 +11,7 @@ import {
   type ProjectRef,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
-import { Icon, ProjectIcon, ScrollView, Shortcut } from "@getpaseo/plugin/client/ui";
+import { Icon, ProjectIcon, ScrollView, Shortcut, useToast } from "@getpaseo/plugin/client/ui";
 import {
   Fragment,
   createContext,
@@ -36,6 +36,7 @@ import {
 } from "react-native";
 import { layoutSettings, type GoalSort } from "../shared/layout";
 import { GOAL_ARCHIVE_WARNING } from "../shared/metadata";
+import { useArchiving, useArchivingEnd } from "./archiving";
 import {
   GOAL_KEY,
   JUMP_SCOPE,
@@ -538,6 +539,30 @@ function SortableList<Item>({
   );
 }
 
+/** Says that the open workspace is being archived, for a user who looks at the chat. */
+function useArchivingToast(view: PluginSidebarViewProps) {
+  const toast = useToast();
+  const open = view.active.workspace;
+  const archiving = useArchiving().has(open?.id ?? "");
+  const name = useWorkspace(open ?? "", (item) => (isHome(item) ? goalName(item) : displayName(item)));
+  useEffect(() => {
+    if (archiving && name) toast.show(`Archiving "${name}"…`, { durationMs: 5000 });
+  }, [archiving]);
+}
+
+/** A row's name while Paseo checks the workspace before archiving it. */
+function ArchivingName({ theme, name, lines }: { theme: PluginTheme; name: string; lines: number }) {
+  return (
+    <Text
+      numberOfLines={lines}
+      style={{ flex: 1, minWidth: 0, color: theme.colors.foregroundMuted, fontSize: fontSizes(theme).body }}
+    >
+      <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>Archiving… </Text>
+      {name}
+    </Text>
+  );
+}
+
 /** How long after leaving a task its archive still takes the user to the goal's main chat. */
 const RETURN_WINDOW_MS = 5_000;
 /** How long to wait on a task that is gone for Paseo to move away from it on its own. */
@@ -814,6 +839,8 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
     return [...listed].sort((a, b) => rankOf(a) - rankOf(b));
   }, [listed, activity, sort, values.goalOrder]);
   useReturnToGoalOnArchive(view, goals);
+  useArchivingEnd(useWorkspaces({ where: isVisible }));
+  useArchivingToast(view);
   const others = useWorkspaces({
     where: (item) => {
       if (!isVisible(item) || isHome(item)) return false;
@@ -1432,6 +1459,7 @@ function GoalRow({
   const paseo = usePaseo();
   const [renaming, setRenaming] = useState(false);
   const menu = useRowMenu(reference.key);
+  const archiving = useArchiving().has(reference.id);
   const goal = useWorkspace(reference, (item) => ({
     name: goalName(item),
     project: item.project as ProjectRef | null,
@@ -1478,16 +1506,22 @@ function GoalRow({
           >
             {({ hovered }) => (
               <>
-                {isWaiting(goal.waitUntil, now) ? (
+                {archiving ? (
+                  <Icon name="Archive" size={16} color={theme.colors.foreground} />
+                ) : isWaiting(goal.waitUntil, now) ? (
                   <Tooltip theme={theme} label="Tomorrow">
                     <Icon name="Sunrise" size={16} color={theme.colors.foreground} />
                   </Tooltip>
                 ) : (
                   <Icon name="Target" size={16} color={theme.colors.foreground} />
                 )}
-                <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
-                  {goal.name}
-                </Text>
+                {archiving ? (
+                  <ArchivingName theme={theme} name={goal.name} lines={1} />
+                ) : (
+                  <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
+                    {goal.name}
+                  </Text>
+                )}
                 {menu.shown(hovered) || view.layout.compact ? (
                   <MoreButton theme={theme} name={goal.name} menu={menu} />
                 ) : null}
@@ -1747,6 +1781,7 @@ function WorkspaceRow({
   const sizes = fontSizes(theme);
   const paseo = usePaseo();
   const menu = useRowMenu(reference.key);
+  const archiving = useArchiving().has(reference.id);
   const [renaming, setRenaming] = useState(false);
   const workspace = useWorkspace(reference, (item) => ({
     name: displayName(item),
@@ -1805,25 +1840,34 @@ function WorkspaceRow({
                   {subtask ? (
                     <Icon name="CornerDownRight" size={12} color={theme.colors.foregroundMuted} />
                   ) : null}
-                  <Tooltip theme={theme} label={!waiting ? state : bucket === "idle" ? "Tomorrow" : `Tomorrow · ${state}`}>
-                    {waiting ? (
+                  <Tooltip
+                    theme={theme}
+                    label={archiving ? "Archiving" : !waiting ? state : bucket === "idle" ? "Tomorrow" : `Tomorrow · ${state}`}
+                  >
+                    {archiving ? (
+                      <Icon name="Archive" size={12} color={theme.colors.foreground} />
+                    ) : waiting ? (
                       <Icon name="Sunrise" size={12} color={theme.colors.foreground} />
                     ) : (
                       <StatusIcon indicator={workspace.indicator} theme={theme} size={12} />
                     )}
                   </Tooltip>
-                  <Text
-                    numberOfLines={2}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      color: theme.colors.foreground,
-                      fontSize: sizes.body,
-                      fontWeight: attention ? "600" : "400",
-                    }}
-                  >
-                    {workspace.name}
-                  </Text>
+                  {archiving ? (
+                    <ArchivingName theme={theme} name={workspace.name} lines={2} />
+                  ) : (
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        color: theme.colors.foreground,
+                        fontSize: sizes.body,
+                        fontWeight: attention ? "600" : "400",
+                      }}
+                    >
+                      {workspace.name}
+                    </Text>
+                  )}
                   {view.layout.compact && !shortcut ? (
                     <>
                       {time}

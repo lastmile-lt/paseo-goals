@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { announceArchiveCheck, onArchiveCheck } from "./server/archive-checks";
 import {
   MAIN_TOOLS,
   TASK_TOOLS,
@@ -8,6 +9,7 @@ import {
   taskInstructions,
 } from "./server/goal-agents";
 import { nameThreads } from "./server/thread-names";
+import { archiveChecks } from "./shared/archive";
 
 export default function contribute(server: PluginServerContext) {
   // A goal's main chat starts the goal's threads; the threads know the goal and report to the user.
@@ -35,8 +37,12 @@ export default function contribute(server: PluginServerContext) {
   });
   // After a thread is archived the goal's main chat opens, so a second press of the archive key would
   // take the whole goal.
-  server.addHook("workspace.archive.before", async ({ workspace }, { paseo }) =>
-    goalArchiveWarnings(paseo, workspace),
+  server.addHook("workspace.archive.before", async ({ workspace }, { paseo }) => {
+    announceArchiveCheck(workspace.id);
+    return goalArchiveWarnings(paseo, workspace);
+  });
+  server.handle(archiveChecks, (_input, { push }) =>
+    onArchiveCheck((workspaceId) => void push({ workspaceId })),
   );
   return nameThreads(server);
 }

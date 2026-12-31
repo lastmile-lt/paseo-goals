@@ -39,7 +39,7 @@ Before every commit:
 | Path | Runs in | Holds |
 | --- | --- | --- |
 | `index.client.tsx`, `client/` | the Paseo app (desktop, web, iOS, Android) | the Goals sidebar view, actions, keys, Command Center items, the New workspace field |
-| `index.server.ts`, `server/` | a daemon subprocess | the agent tools (`create_goal_task`, `read_goal_context`, `save_goal_link`), the instructions goal agents get, and the topic names of new threads (`thread-names.ts`) |
+| `index.server.ts`, `server/` | a daemon subprocess | the agent tools (`create_goal_task`, `read_goal_context`, `save_goal_link`), the instructions goal agents get, the topic names of new threads (`thread-names.ts`), and what happens before a workspace is archived (the goal warning, `archive-checks.ts`) |
 | `shared/` | both | settings schemas, metadata keys and notes parsing: Zod contracts and plain values only |
 | `paseo-plugin.json` | | the manifest: id `goals`, `requirements.paseo` |
 | `OVERVIEW.md` | | the listing page on paseo.sh: plain facts, no install commands |
@@ -77,6 +77,8 @@ running agent.
   between the copies of the plugin on all connected hosts, so an older copy at the same version
   drops the fields it does not know, for the newer copies too.
 - Dragging rows works with a mouse on web only; touch screens scroll instead.
+- State the daemon side pushes to the app (`client/archiving.ts`) is kept on `globalThis`: each
+  connected host runs its own copy of the plugin, while one copy draws the sidebar for all hosts.
 
 ## Before you finish
 

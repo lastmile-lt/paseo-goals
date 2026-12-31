@@ -46,6 +46,8 @@ and their state, so you can see what needs you and move between threads quickly.
   archives.
 - Archiving a goal asks first, also with Paseo's own archive key, menu or command line: its threads
   leave the goal and move to Projects.
+- A row says "Archiving…" from the moment you press the archive key: Paseo's check for uncommitted
+  work can take seconds in a large repository.
 
 **Elsewhere in Paseo**
 
