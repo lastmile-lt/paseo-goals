@@ -405,7 +405,12 @@ function StampFrom({
   const goalId = source?.goalId ?? null;
   const since = source?.since ?? null;
   // Only into a goal that still exists: its main workspace may have stopped being a goal.
-  const goalAlive = useWorkspace(goalId ?? "", (item) => isHome(item) && isVisible(item)) === true;
+  // A plain id would name a workspace on the plugin's own host.
+  const goalAlive =
+    useWorkspaces({
+      hosts: [reference.hostId],
+      where: (item) => item.id === goalId && isHome(item) && isVisible(item),
+    }).length > 0;
   useEffect(() => {
     if (!goalId || !goalAlive || !since || Date.parse(createdAt) < Date.parse(since)) return;
     if (stamped.has(reference.key)) return;

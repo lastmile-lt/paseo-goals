@@ -8,7 +8,7 @@ export const layoutSettings = defineSettings({
   // Raise the version with every field added. The copies of this plugin on all connected hosts share
   // these settings, and the app keeps one reading of them per version: a copy that does not know a
   // field drops it for the others too. A copy with a lower version leaves the settings alone.
-  version: 2,
+  version: 3,
   migrate: (values) => values,
   schema: z.object({
     /** Goals whose tasks are listed under them in the sidebar, by workspace ref key. */
@@ -33,6 +33,8 @@ export const layoutSettings = defineSettings({
      * "tomorrow" (marked as waiting for tomorrow). Empty shows every status.
      */
     hiddenStatuses: z.array(z.string()).default([]),
+    /** Whether threads show the machine they are on, when more than one is connected. */
+    showMachines: z.boolean().default(true),
   }),
 });
 

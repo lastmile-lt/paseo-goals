@@ -1,6 +1,7 @@
 import type { PluginTheme, PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 import {
   useActionScope,
+  useHosts,
   usePaseo,
   useProject,
   useProjects,
@@ -103,6 +104,7 @@ type LayoutValues = {
   goalOrder: string[];
   taskOrder: string[];
   hiddenStatuses: string[];
+  showMachines: boolean;
 };
 const EMPTY_LAYOUT: LayoutValues = {
   expanded: [],
@@ -111,6 +113,7 @@ const EMPTY_LAYOUT: LayoutValues = {
   goalOrder: [],
   taskOrder: [],
   hiddenStatuses: [],
+  showMachines: true,
 };
 
 /** Rows are dragged with a mouse: on a touch screen a vertical drag scrolls the sidebar. */
@@ -216,7 +219,11 @@ function useLayout() {
       }),
     [change],
   );
-  return { values, flip, setGoalSort, setGoalOrder, setTaskOrder };
+  const flipMachines = useCallback(
+    () => change((current) => ({ ...current, showMachines: !current.showMachines })),
+    [change],
+  );
+  return { values, flip, flipMachines, setGoalSort, setGoalOrder, setTaskOrder };
 }
 
 /**
@@ -567,7 +574,13 @@ function PendingName({
   return (
     <Text
       numberOfLines={lines}
-      style={{ flex: 1, minWidth: 0, color: theme.colors.foregroundMuted, fontSize: fontSizes(theme).body }}
+      style={{
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
+        color: theme.colors.foregroundMuted,
+        fontSize: fontSizes(theme).body,
+      }}
     >
       <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>{doing} </Text>
       {name}
@@ -828,11 +841,34 @@ function useRowMenu(key: string) {
   };
 }
 
+/** The names of the connected machines by host id, or null when there is only one. */
+function useMachines(): ReadonlyMap<string, string> | null {
+  const hosts = useHosts();
+  return useMemo(() => {
+    const online = hosts.filter((host) => host.status === "online");
+    return online.length > 1 ? new Map(online.map((host) => [host.serverId, host.label])) : null;
+  }, [hosts]);
+}
+
+/** The machine names to show under threads; null when they are hidden or there is one machine. */
+const MachinesContext = createContext<ReadonlyMap<string, string> | null>(null);
+
+/** The name of a machine, on a small line of its own. */
+function MachineName({ theme, name }: { theme: PluginTheme; name: string | undefined }) {
+  if (!name) return null;
+  return (
+    <Text numberOfLines={1} style={{ color: theme.colors.foregroundMuted, fontSize: fontSizes(theme).small }}>
+      {name}
+    </Text>
+  );
+}
+
 export function GoalsSidebar(view: PluginSidebarViewProps) {
   const { theme } = view;
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menus = useMemo(() => ({ openKey: openMenu, setOpenKey: setOpenMenu }), [openMenu]);
-  const { values, flip, setGoalSort, setGoalOrder, setTaskOrder } = useLayout();
+  const { values, flip, flipMachines, setGoalSort, setGoalOrder, setTaskOrder } = useLayout();
+  const machines = useMachines();
   // Goals start expanded; the layout remembers the ones the user folded.
   const toggleGoal = useCallback<Toggle>((key) => flip("collapsed", `goal:${key}`), [flip]);
   const toggleSection = useCallback<Toggle>((key) => flip("collapsed", key), [flip]);
@@ -1125,6 +1161,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
 
   return (
     <RowMenuContext.Provider value={menus}>
+    <MachinesContext.Provider value={values.showMachines ? machines : null}>
     <View ref={viewport} style={{ flex: 1 }}>
     <ScrollView
       style={{ flex: 1 }}
@@ -1171,6 +1208,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           theme={theme}
           hidden={hiddenStatuses}
           onToggle={(status) => flip("hiddenStatuses", status)}
+          machines={machines ? { shown: values.showMachines, onToggle: flipMachines } : undefined}
         />
       ) : null}
       {chooser === "sort" ? (
@@ -1188,6 +1226,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
       {chooser === "project" ? (
         <ProjectChooser
           view={view}
+          machines={machines}
           onChoose={(project) => {
             setChooser(null);
             setPendingIntent({ kind: "new", hostId: project.hostId, projectId: project.id });
@@ -1272,6 +1311,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           ))}
     </ScrollView>
     </View>
+    </MachinesContext.Provider>
     </RowMenuContext.Provider>
   );
 }
@@ -1341,16 +1381,25 @@ function Hint({ theme, children }: { theme: PluginTheme; children: string }) {
 
 function ProjectChooser({
   view,
+  machines,
   onChoose,
 }: {
   view: PluginSidebarViewProps;
+  /** Tells apart the same project on several machines. */
+  machines: ReadonlyMap<string, string> | null;
   onChoose(project: ProjectRef): void;
 }) {
   const projects = useProjects({ orderBy: "displayName" });
   return (
     <Choices theme={view.theme} title="Start the goal in which project?">
       {projects.map((reference) => (
-        <ProjectChoice key={reference.key} reference={reference} view={view} onChoose={onChoose} />
+        <ProjectChoice
+          key={reference.key}
+          reference={reference}
+          view={view}
+          machine={machines?.get(reference.hostId)}
+          onChoose={onChoose}
+        />
       ))}
     </Choices>
   );
@@ -1408,10 +1457,13 @@ function FilterChooser({
   theme,
   hidden,
   onToggle,
+  machines,
 }: {
   theme: PluginTheme;
   hidden: readonly string[];
   onToggle(status: ThreadStatus): void;
+  /** Whether threads show their machine; left out while only one is connected. */
+  machines?: { shown: boolean; onToggle(): void };
 }) {
   const sizes = fontSizes(theme);
   return (
@@ -1438,6 +1490,19 @@ function FilterChooser({
         );
       })}
       <Hint theme={theme}>The thread you have open always shows.</Hint>
+      {machines ? (
+        <Row
+          theme={theme}
+          accessibilityLabel={`${machines.shown ? "Hide" : "Show"} the machine under threads`}
+          onPress={machines.onToggle}
+        >
+          <Icon name="Laptop" size={12} color={theme.colors.foreground} />
+          <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
+            Machine name
+          </Text>
+          {machines.shown ? <Icon name="Check" size={14} color={theme.colors.foreground} /> : null}
+        </Row>
+      ) : null}
     </Choices>
   );
 }
@@ -1445,19 +1510,24 @@ function FilterChooser({
 function ProjectChoice({
   reference,
   view,
+  machine,
   onChoose,
 }: {
   reference: ProjectRef;
   view: PluginSidebarViewProps;
+  machine: string | undefined;
   onChoose(project: ProjectRef): void;
 }) {
   const name = useProject(reference, (item) => item.displayName) ?? "Project";
   return (
     <Row theme={view.theme} onPress={() => onChoose(reference)} accessibilityLabel={`New goal in ${name}`}>
       <ProjectIcon project={reference} size={14} />
-      <Text numberOfLines={1} style={{ flex: 1, color: view.theme.colors.foreground, fontSize: fontSizes(view.theme).body }}>
-        {name}
-      </Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ color: view.theme.colors.foreground, fontSize: fontSizes(view.theme).body }}>
+          {name}
+        </Text>
+        <MachineName theme={view.theme} name={machine} />
+      </View>
     </Row>
   );
 }
@@ -1505,7 +1575,6 @@ function GoalRow({
 }) {
   const { theme } = view;
   const sizes = fontSizes(theme);
-  const paseo = usePaseo();
   const [renaming, setRenaming] = useState(false);
   const menu = useRowMenu(reference.key);
   const archiving = useArchiving().has(reference.id);
@@ -1536,7 +1605,7 @@ function GoalRow({
             fontSize={sizes.body}
             onCancel={() => setRenaming(false)}
             onSave={async (name) => {
-              await renameGoal(paseo, reference.id, name);
+              await renameGoal(reference, name);
               setRenaming(false);
             }}
           />
@@ -1833,6 +1902,7 @@ function WorkspaceRow({
   const menu = useRowMenu(reference.key);
   const archiving = useArchiving().has(reference.id);
   const [renaming, setRenaming] = useState(false);
+  const machine = useContext(MachinesContext)?.get(reference.hostId);
   const workspace = useWorkspace(reference, (item) => ({
     name: displayName(item),
     indicator: indicatorOf(item),
@@ -1902,22 +1972,23 @@ function WorkspaceRow({
                       <StatusIcon indicator={workspace.indicator} theme={theme} size={12} />
                     )}
                   </Tooltip>
-                  {archiving ? (
-                    <PendingName theme={theme} doing="Archiving…" name={workspace.name} lines={2} />
-                  ) : (
-                    <Text
-                      numberOfLines={2}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        color: theme.colors.foreground,
-                        fontSize: sizes.body,
-                        fontWeight: attention ? "600" : "400",
-                      }}
-                    >
-                      {workspace.name}
-                    </Text>
-                  )}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    {archiving ? (
+                      <PendingName theme={theme} doing="Archiving…" name={workspace.name} lines={2} />
+                    ) : (
+                      <Text
+                        numberOfLines={2}
+                        style={{
+                          color: theme.colors.foreground,
+                          fontSize: sizes.body,
+                          fontWeight: attention ? "600" : "400",
+                        }}
+                      >
+                        {workspace.name}
+                      </Text>
+                    )}
+                    <MachineName theme={theme} name={machine} />
+                  </View>
                   {view.layout.compact && !shortcut ? (
                     <>
                       {time}

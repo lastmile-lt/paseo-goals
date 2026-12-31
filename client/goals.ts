@@ -1,4 +1,5 @@
 import type { PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
+import { getPaseoClient } from "@getpaseo/plugin/client";
 
 // A goal is a workspace marked as the goal's main workspace (its main chat). Workspaces that work
 // on the goal store the main workspace's id. Both live in workspace metadata on the daemon, so
@@ -105,40 +106,45 @@ export function relativeTime(epochMs: number, now: number): string {
   return `${Math.round(days / 30)}mo`;
 }
 
-// What the New workspace screen should preselect when a sidebar button opened it. Each host runs
-// its own copy of this module; the field takes an intent only for its own host and project.
+// What the New workspace screen should preselect when a sidebar button opened it. One host's copy of
+// this module draws the sidebar, while the copy of the new workspace's host draws the field, so the
+// copies share the intent; the field takes one only for its own host and project.
 export type GoalIntent = { hostId: string; projectId: string } & (
   | { kind: "new" }
   | { kind: "task"; goalId: string }
 );
-let pendingIntent: { intent: GoalIntent; at: number } | null = null;
+interface Intents {
+  pending: { intent: GoalIntent; at: number } | null;
+  listeners: Set<() => void>;
+}
+const shared = globalThis as { [key: symbol]: Intents | undefined };
+const intents: Intents = (shared[Symbol.for("paseo-goals.intents")] ??= { pending: null, listeners: new Set() });
 const INTENT_TTL_MS = 30_000;
-const intentListeners = new Set<() => void>();
 
 export function setPendingIntent(intent: GoalIntent | null): void {
-  pendingIntent = intent ? { intent, at: Date.now() } : null;
+  intents.pending = intent ? { intent, at: Date.now() } : null;
   // After the caller's navigation, so a New workspace screen that switches project sees it.
   setTimeout(() => {
-    for (const listener of intentListeners) listener();
+    for (const listener of intents.listeners) listener();
   }, 0);
 }
 
 /** Lets a New workspace field that is already on screen pick up a new intent. */
 export function subscribeIntent(listener: () => void): () => void {
-  intentListeners.add(listener);
-  return () => intentListeners.delete(listener);
+  intents.listeners.add(listener);
+  return () => intents.listeners.delete(listener);
 }
 
 /** The intent for this host and project, if a button set it moments ago. */
 export function takePendingIntent(hostId: string, projectId: string | null): GoalIntent | null {
-  const pending = pendingIntent;
+  const { pending } = intents;
   if (!pending) return null;
   if (Date.now() - pending.at >= INTENT_TTL_MS) {
-    pendingIntent = null;
+    intents.pending = null;
     return null;
   }
   if (pending.intent.hostId !== hostId || pending.intent.projectId !== projectId) return null;
-  pendingIntent = null;
+  intents.pending = null;
   return pending.intent;
 }
 
@@ -150,7 +156,7 @@ type Paseo = import("@getpaseo/plugin/client").PluginPaseoApi;
  * instructions. Agents with live background work (a dev server, a watcher) are left alone, as
  * reopening could stop it; they pick the change up on their next session open.
  */
-async function reopenIdleAgents(paseo: Paseo, workspaceId: string): Promise<void> {
+async function reopenIdleAgents(paseo: Pick<Paseo, "agents">, workspaceId: string): Promise<void> {
   const { entries } = await paseo.agents.list({ filter: { workspaceId } });
   await Promise.all(
     entries
@@ -171,13 +177,14 @@ async function reopenIdleAgents(paseo: Paseo, workspaceId: string): Promise<void
   );
 }
 
-/** Renames a goal and its main chat; its agents reopen to use the new name. */
-export async function renameGoal(paseo: Paseo, goalId: string, name: string): Promise<void> {
-  const workspace = paseo.workspaces.ref(goalId);
+/** Renames a goal, on its own host, and its main chat; its agents reopen to use the new name. */
+export async function renameGoal(goal: WorkspaceRefLike, name: string): Promise<void> {
+  const paseo = getPaseoClient(goal.hostId);
+  const workspace = paseo.workspaces.ref(goal.id);
   await workspace.setMetadata(renameMetadata(name));
   // The main chat carries the goal's name, so the sidebar and Paseo's own lists agree.
   if (name.trim()) await workspace.setTitle(name.trim());
-  await reopenIdleAgents(paseo, goalId);
+  await reopenIdleAgents(paseo, goal.id);
 }
 
 export async function makeGoal(paseo: Paseo, workspaceId: string): Promise<void> {

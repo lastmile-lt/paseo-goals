@@ -71,15 +71,18 @@ running agent.
   renderer busy. The sidebar shows states with still icons and words.
 - Keys that clash with Paseo's own (Cmd+1–9, Cmd+], Cmd+[) are bound with
   `when: { scope: "sidebar" }`, so they apply only while the Goals sidebar is shown.
-- Sidebar layout choices (folds, sort, dragged order, filter) are device settings in
+- Sidebar layout choices (folds, sort, dragged order, filter, machine names) are device settings in
   `shared/layout.ts`; goal membership and goal context live in workspace metadata (`goals.*`).
 - Raise `version` in `shared/layout.ts` with every field you add there. The app shares device settings
   between the copies of the plugin on all connected hosts, so an older copy at the same version
   drops the fields it does not know, for the newer copies too.
 - Dragging rows works with a mouse on web only; touch screens scroll instead.
-- State the daemon side pushes to the app (`client/archiving.ts`, `client/creating.ts`) is kept on
-  `globalThis`: each connected host runs its own copy of the plugin, while one copy draws the sidebar
-  for all hosts.
+- State the daemon side pushes to the app (`client/archiving.ts`, `client/creating.ts`) and the goal the
+  New workspace screen should preselect (`client/goals.ts`) are kept on `globalThis`: each connected
+  host runs its own copy of the plugin, while one copy draws the sidebar for all hosts.
+- A row in the sidebar can be on another host than the copy that draws it. Pass its ref, not a plain
+  id, to hooks and `paseo.workspaces.ref` (a plain id means the copy's own host), and use
+  `getPaseoClient(ref.hostId)` for the rest of the SDK.
 
 ## Before you finish
 

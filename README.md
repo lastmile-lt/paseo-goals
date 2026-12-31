@@ -32,6 +32,12 @@ sooner, press the same keys again, or choose **Stop waiting** in the menu.
 The ⋯ menu also renames, archives and marks a thread as unread. For a thread in no goal, it has
 **Add to goal** too.
 
+### Several machines
+
+Goals from all connected machines share one list, and each thread shows its machine under its name.
+To hide the machine names, press the filter button and uncheck **Machine name**. Install the plugin on
+every machine.
+
 ## Install
 
 Requires Paseo 0.22.0 or later, with plugins enabled in Settings > Plugins.
