@@ -34,9 +34,11 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import type { Creation } from "../shared/create";
 import { layoutSettings, type GoalSort } from "../shared/layout";
 import { GOAL_ARCHIVE_WARNING } from "../shared/metadata";
 import { useArchiving, useArchivingEnd } from "./archiving";
+import { useCreating } from "./creating";
 import {
   GOAL_KEY,
   JUMP_SCOPE,
@@ -550,17 +552,49 @@ function useArchivingToast(view: PluginSidebarViewProps) {
   }, [archiving]);
 }
 
-/** A row's name while Paseo checks the workspace before archiving it. */
-function ArchivingName({ theme, name, lines }: { theme: PluginTheme; name: string; lines: number }) {
+/** A row's name while Paseo creates the workspace, or checks it before archiving it. */
+function PendingName({
+  theme,
+  doing,
+  name,
+  lines,
+}: {
+  theme: PluginTheme;
+  doing: "Archiving…" | "Creating…";
+  name: string;
+  lines: number;
+}) {
   return (
     <Text
       numberOfLines={lines}
       style={{ flex: 1, minWidth: 0, color: theme.colors.foregroundMuted, fontSize: fontSizes(theme).body }}
     >
-      <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>Archiving… </Text>
+      <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>{doing} </Text>
       {name}
     </Text>
   );
+}
+
+/** Rows of workspaces Paseo is creating, until it lists them. There is nothing to open yet. */
+function CreatingRows({ theme, items, indent }: { theme: PluginTheme; items: readonly Creation[]; indent: number }) {
+  return items.map((item) => (
+    <View
+      key={item.id}
+      accessibilityLabel={`Creating ${item.name}`}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 30,
+        paddingLeft: indent,
+        paddingRight: 8,
+        paddingVertical: 4,
+      }}
+    >
+      <Icon name={item.home ? "Target" : "CirclePlus"} size={item.home ? 16 : 12} color={theme.colors.foreground} />
+      <PendingName theme={theme} doing="Creating…" name={item.name} lines={item.home ? 1 : 2} />
+    </View>
+  ));
 }
 
 /** How long after leaving a task its archive still takes the user to the goal's main chat. */
@@ -1080,6 +1114,15 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
   useActionScope(JUMP_SCOPE);
   const held = useModifierHeld();
 
+  // A new thread shows under its goal, also a folded one, and where no such goal is drawn right under
+  // the section's title: the user who just sent it looks for it.
+  const creating = useCreating();
+  const creatingIn = (goal: WorkspaceRef) => creating.filter((item) => !item.home && item.goalId === goal.id);
+  const creatingFree = creating.filter((item) => !item.home && !item.goalId);
+  const creatingLoose = creating.filter(
+    (item) => item.home || (item.goalId && (goalsCollapsed || !goals.some((goal) => goal.id === item.goalId))),
+  );
+
   return (
     <RowMenuContext.Provider value={menus}>
     <View ref={viewport} style={{ flex: 1 }}>
@@ -1162,6 +1205,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
           {moveError}
         </Text>
       ) : null}
+      <CreatingRows theme={theme} items={creatingLoose} indent={28} />
       {goalsCollapsed ? null : goals.length ? (
         <SortableList
           theme={theme}
@@ -1179,6 +1223,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
               view={view}
               tasks={shownTasksOf(reference)}
               tasksHidden={filtered && tasksOf(reference).length > 0}
+              creating={creatingIn(reference)}
               expanded={isExpanded(reference)}
               onToggle={toggleGoal}
               now={now}
@@ -1209,6 +1254,7 @@ export function GoalsSidebar(view: PluginSidebarViewProps) {
         current={projectsCollapsed && others.some((group) => group.items.some((item) => item.key === activeKey))}
         onToggle={() => toggleSection("projects")}
       />
+      <CreatingRows theme={theme} items={creatingFree} indent={22} />
       {projectsCollapsed
         ? null
         : shownOthers.map((group) => (
@@ -1422,6 +1468,7 @@ function GoalRow({
   view,
   tasks,
   tasksHidden,
+  creating,
   expanded,
   onToggle,
   now,
@@ -1439,6 +1486,8 @@ function GoalRow({
   tasks: readonly TaskNode[];
   /** The filter hid all of the goal's tasks. */
   tasksHidden: boolean;
+  /** Tasks Paseo is creating. */
+  creating: readonly Creation[];
   expanded: boolean;
   onToggle: Toggle;
   now: number;
@@ -1516,7 +1565,7 @@ function GoalRow({
                   <Icon name="Target" size={16} color={theme.colors.foreground} />
                 )}
                 {archiving ? (
-                  <ArchivingName theme={theme} name={goal.name} lines={1} />
+                  <PendingName theme={theme} doing="Archiving…" name={goal.name} lines={1} />
                 ) : (
                   <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: sizes.body }}>
                     {goal.name}
@@ -1575,12 +1624,13 @@ function GoalRow({
             register={register}
             incoming={incoming}
           />
-        ) : tasksHidden ? null : (
+        ) : tasksHidden || creating.length ? null : (
           <View style={{ paddingLeft: 26 }}>
             <Hint theme={theme}>No tasks yet</Hint>
           </View>
         )
       ) : null}
+      <CreatingRows theme={theme} items={creating} indent={26} />
     </View>
   );
 }
@@ -1853,7 +1903,7 @@ function WorkspaceRow({
                     )}
                   </Tooltip>
                   {archiving ? (
-                    <ArchivingName theme={theme} name={workspace.name} lines={2} />
+                    <PendingName theme={theme} doing="Archiving…" name={workspace.name} lines={2} />
                   ) : (
                     <Text
                       numberOfLines={2}

@@ -1,5 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { watchArchiveChecks } from "./client/archiving";
+import { watchCreations } from "./client/creating";
 import {
   JUMP_ANY_ACTION,
   JUMP_SCOPE,
@@ -24,6 +25,7 @@ import { GoalsSidebar } from "./client/sidebar";
 export default function contribute(client: PluginClientContext) {
   const cleanups = [
     watchArchiveChecks(client),
+    watchCreations(client),
     client.addSidebarView({
       id: "goals",
       title: "Goals",

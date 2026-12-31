@@ -9,6 +9,8 @@ export const NAME_KEY = "goals.name";
 export const WAIT_KEY = "goals.waitUntil";
 /** True on a thread the user marked as unread; opening the thread removes it. */
 export const UNREAD_KEY = "goals.unread";
+/** Names the "Creating…" row that a new workspace takes the place of in the sidebar. */
+export const CREATING_KEY = "goals.creating";
 
 /** The code of the plugin's warning that a workspace about to be archived is a goal's main chat. */
 export const GOAL_ARCHIVE_WARNING = "goals.archive-goal";
