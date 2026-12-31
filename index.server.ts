@@ -2,6 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import {
   MAIN_TOOLS,
   TASK_TOOLS,
+  goalArchiveWarnings,
   goalPlaceOf,
   mainInstructions,
   taskInstructions,
@@ -32,5 +33,10 @@ export default function contribute(server: PluginServerContext) {
         : {}),
     };
   });
+  // After a thread is archived the goal's main chat opens, so a second press of the archive key would
+  // take the whole goal.
+  server.addHook("workspace.archive.before", async ({ workspace }, { paseo }) =>
+    goalArchiveWarnings(paseo, workspace),
+  );
   return nameThreads(server);
 }

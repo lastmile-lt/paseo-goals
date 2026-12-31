@@ -35,6 +35,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { layoutSettings, type GoalSort } from "../shared/layout";
+import { GOAL_ARCHIVE_WARNING } from "../shared/metadata";
 import {
   GOAL_KEY,
   JUMP_SCOPE,
@@ -1894,7 +1895,8 @@ function MoreButton({
 /**
  * The ⋯ menu under a sidebar row: rename it, add it to a goal (a workspace in no goal), put it off
  * until tomorrow, or archive it. Archive takes a second press: archiving a worktree can lose work
- * not yet committed, and archiving a goal's main chat moves its tasks to Projects.
+ * not yet committed, and archiving a goal's main chat moves its tasks to Projects. When Paseo or
+ * another plugin has a reason not to archive, the menu shows it and takes one more press.
  */
 function RowMenu({
   view,
@@ -1920,14 +1922,37 @@ function RowMenu({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Paseo's reasons not to archive, once it has given them. */
+  const [warnings, setWarnings] = useState<readonly string[]>([]);
+  const archive = async () => {
+    const workspace = paseo.workspaces.ref(reference);
+    let result = await workspace.archive({ force: warnings.length > 0 });
+    if (result.warnings?.length) {
+      // The second press already agreed to archive a goal; anything else is news to the user.
+      const others = result.warnings.filter((warning) => warning.code !== GOAL_ARCHIVE_WARNING);
+      if (others.length) {
+        setWarnings(others.map((warning) => warning.message));
+        return false;
+      }
+      result = await workspace.archive({ force: true });
+    }
+    if (result.error) throw new Error(result.error);
+  };
+  /** Closes the menu when the work is done, unless it returns false. */
   const run = (work: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    work().then(onClose, (reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : String(reason));
-      setBusy(false);
-    });
+    work().then(
+      (done) => {
+        if (done !== false) return onClose();
+        setBusy(false);
+      },
+      (reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : String(reason));
+        setBusy(false);
+      },
+    );
   };
   const waiting = isWaiting(waitUntil, Date.now());
   // Only an idle thread can be marked: any other state shows in place of the mark, and a goal's row
@@ -1980,25 +2005,27 @@ function RowMenu({
               label={
                 !confirming
                   ? "Archive"
-                  : kind === "goal"
-                    ? "Press again to archive; its tasks move to Projects"
-                    : "Press again to archive"
+                  : warnings.length
+                    ? "Archive anyway"
+                    : kind === "goal"
+                      ? "Press again to archive; its tasks move to Projects"
+                      : "Press again to archive"
               }
               onPress={() => {
                 if (!confirming) return setConfirming(true);
-                run(async () => {
-                  const result = await paseo.workspaces.ref(reference).archive();
-                  if (result.error) throw new Error(result.error);
-                });
+                run(archive);
               }}
             />
           </>
         )}
-        {error ? (
-          <Text style={{ color: theme.colors.statusDanger, fontSize: fontSizes(theme).small, paddingHorizontal: 8 }}>
-            {error}
+        {[...warnings, ...(error ? [error] : [])].map((text) => (
+          <Text
+            key={text}
+            style={{ color: theme.colors.statusDanger, fontSize: fontSizes(theme).small, paddingHorizontal: 8 }}
+          >
+            {text}
           </Text>
-        ) : null}
+        ))}
       </Choices>
     </View>
   );

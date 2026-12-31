@@ -1,6 +1,11 @@
-import { defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
+import {
+  defineAgentTool,
+  type PluginArchiveWarning,
+  type PluginHookWorkspace,
+  type PluginServerContext,
+} from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { GOAL_KEY, HOME_KEY, NAME_KEY, membership } from "../shared/metadata";
+import { GOAL_ARCHIVE_WARNING, GOAL_KEY, HOME_KEY, NAME_KEY, membership } from "../shared/metadata";
 import { formatNotes, readNotes, toMetadata, withNote } from "../shared/notes";
 
 type Paseo = Parameters<Parameters<PluginServerContext["handle"]>[1]>[1] extends { paseo: infer P }
@@ -14,7 +19,7 @@ export interface GoalPlace {
   workspace: Workspace;
 }
 
-export function goalNameOf(home: Workspace): string {
+export function goalNameOf(home: Pick<Workspace, "metadata"> & { title?: string | null; name: string | null }): string {
   const name = home.metadata?.[NAME_KEY];
   return typeof name === "string" && name.trim() ? name : (home.title ?? home.name ?? "this goal");
 }
@@ -40,6 +45,28 @@ export async function goalPlaceOf(paseo: Paseo, workspaceId: string): Promise<Go
   const home = await read(paseo, goalId);
   if (!home || home.metadata?.[HOME_KEY] !== true) return null;
   return { role: "task", home, workspace };
+}
+
+/**
+ * What Paseo tells the user before it archives a goal's main chat, so it asks first however the
+ * archive starts: a key, a menu, the command line or an agent. Nothing for any other workspace.
+ */
+export async function goalArchiveWarnings(
+  paseo: Paseo,
+  workspace: PluginHookWorkspace,
+): Promise<{ warnings: PluginArchiveWarning[] } | undefined> {
+  if (workspace.metadata[HOME_KEY] !== true) return;
+  const { entries } = await paseo.workspaces.list({ page: { limit: 200 } });
+  const open = entries.filter(
+    (item) => item.metadata?.[GOAL_KEY] === workspace.id && item.metadata?.[HOME_KEY] !== true && !item.archivingAt,
+  ).length;
+  const threads =
+    open === 0 ? "" : open === 1 ? " Its open thread will move to Projects." : ` Its ${open} open threads will move to Projects.`;
+  return {
+    warnings: [
+      { code: GOAL_ARCHIVE_WARNING, message: `This is the goal "${goalNameOf(workspace)}", not one of its threads.${threads}` },
+    ],
+  };
 }
 
 export const CREATE_TASK = "create_goal_task";

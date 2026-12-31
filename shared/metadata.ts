@@ -10,6 +10,9 @@ export const WAIT_KEY = "goals.waitUntil";
 /** True on a thread the user marked as unread; opening the thread removes it. */
 export const UNREAD_KEY = "goals.unread";
 
+/** The code of the plugin's warning that a workspace about to be archived is a goal's main chat. */
+export const GOAL_ARCHIVE_WARNING = "goals.archive-goal";
+
 /** Metadata that makes a workspace a goal's main workspace, a task of a goal, or neither. */
 export function membership(
   choice: { kind: "home" } | { kind: "task"; goalId: string } | { kind: "none" } | { kind: "removed" },

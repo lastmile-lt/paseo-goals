@@ -44,6 +44,8 @@ and their state, so you can see what needs you and move between threads quickly.
   for tomorrow (it shows a sunrise icon until the next day).
 - A ⋯ menu on each row renames, adds to a goal, sets waiting for tomorrow, marks as unread, and
   archives.
+- Archiving a goal asks first, also with Paseo's own archive key, menu or command line: its threads
+  leave the goal and move to Projects.
 
 **Elsewhere in Paseo**
 
@@ -55,7 +57,7 @@ and their state, so you can see what needs you and move between threads quickly.
 
 ## Install
 
-Requires Paseo 0.21.6 or later, with plugins enabled on the daemon (Settings > Plugins).
+Requires Paseo 0.22.0 or later, with plugins enabled on the daemon (Settings > Plugins).
 
 ```bash
 paseo plugin add git:lastmile-lt/paseo-goals
