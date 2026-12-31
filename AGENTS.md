@@ -43,7 +43,7 @@ Before every commit:
 | `shared/` | both | settings schemas, metadata keys and notes parsing: Zod contracts and plain values only |
 | `paseo-plugin.json` | | the manifest: id `goals`, `requirements.paseo` |
 | `OVERVIEW.md` | | the listing page on paseo.sh: plain facts, no install commands |
-| `README.md` | | the repository's front page |
+| `README.md`, `assets/` | | the repository's front page and its screenshots |
 
 Client code cannot import `server/` or `node:` modules; server code cannot import `client/`,
 React or React Native. A code module in the repository root is a compile error.
